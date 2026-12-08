@@ -364,7 +364,7 @@ Las órdenes de edición anteriores pertenecen principalmente al núcleo compart
 | Persistencia de historial | viminfo. | ShaDa. |
 | Portapapeles en Wayland | Depende de compilación/entorno y mecanismos disponibles. | Proveedor; comprobar :checkhealth y herramientas compatibles como wl-copy/wl-paste si procede. |
 
-La configuración personal de este repositorio se encuentra en [vimrc](vimrc) y [nvim/](nvim/). Se han mantenido intactas en esta revisión: no se ha probado ni cambiado el conjunto de plugins, sus mappings o su compatibilidad. Inspeccionar init.lua, los módulos de configuración y lazy-lock.json antes de hacer cambios.
+El fichero [vimrc](vimrc) conserva la configuración personal de Vim. Este repositorio ya no distribuye el antiguo experimento de configuración Lua de Neovim: sigue disponible en el historial Git, pero no se recomienda instalarlo. Los ejemplos de Neovim de esta guía no dependen de una configuración personal.
 
 ## 14. Correcciones y fuentes
 
@@ -396,6 +396,6 @@ La fuente histórica contiene detalles específicos de vi/nvi, opciones poco uti
 
 - Ayuda instalada de Vim: :help usr_toc, :help index, :help quickref, :help motion.txt, :help change.txt, :help pattern.txt, :help options.txt, :help starting.txt, :help quickfix.txt.
 - [Documentación Vim](https://vimhelp.org/) y [documentación Neovim](https://neovim.io/doc/user/).
-- Próxima revisión: inventariar mappings y plugins reales de nvim/ y vimrc, separar comandos nativos de atajos personales, y ensayar LSP, Tree-sitter, depuración y navegación de proyectos en los equipos autorizados.
+- Próxima revisión: distinguir los comandos nativos de los atajos personales de `vimrc` y de los perfiles de Neovim que se adopten; comprobar LSP, Tree-sitter, depuración y navegación en el entorno que se documente.
 
 Estado: primera reorganización ampliada del 08/12/2026. Referencia abierta a mejoras; no implica que todos los ejemplos se hayan ejecutado en el Lenovo o el Slimbook.
