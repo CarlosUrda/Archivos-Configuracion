@@ -50,4 +50,31 @@ function M.shell()
   local exe=root..'/System32/WindowsPowerShell/v1.0/powershell.exe'
   return vim.fn.executable(exe)==1 and exe or ''
 end
+-- Los logs y temporales de herramientas Windows viven fuera de los tres
+-- árboles sellados, incluso durante Verificar con estado de prueba.
+function M.runtime()
+  assert(M.windows,'Área mutable específica de Windows')
+  local state=assert(M.absolute(vim.fn.stdpath('state')))
+  local ok, native=pcall(require,'dev.windows_path')
+  assert(ok and native.leaf(state)==state,'Estado privado no acreditado')
+  uv.fs_mkdir(state,448)
+  assert(M.real(state)==state and M.identity(state),'Estado privado no acreditado')
+  local path=state..'/herramientas'
+  uv.fs_mkdir(path,448)
+  assert(M.real(path)==path and M.identity(path),'Área mutable privada no acreditada')
+  return path
+end
+function M.runtime_overrides()
+  return {PYTHONDONTWRITEBYTECODE='1',PYTHONNOUSERSITE='1',NODE_DISABLE_COMPILE_CACHE='1',
+    PSModuleAnalysisCachePath=M.runtime()..'/ps-module-analysis.cache'}
+end
+function M.runtime_env()
+  local env=vim.fn.environ()
+  for k in pairs(env) do
+    local name=k:upper()
+    if name:match('^PYTHON') or name=='NODE_OPTIONS' or name=='NODE_PATH'
+      or name=='NODE_COMPILE_CACHE' or name=='DEBUGPY_LOG_DIR' then env[k]=nil end
+  end
+  return vim.tbl_extend('force',env,M.runtime_overrides())
+end
 return M

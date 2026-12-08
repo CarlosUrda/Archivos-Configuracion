@@ -1,5 +1,7 @@
+vim.o.lines=40
 local base=assert(vim.env.NEO_PYTEST_FIXTURE)
 local function project(name)
+  vim.cmd.cclose()
   vim.cmd.edit({args={base..'/'..name..'/source.py'},bang=true})
   vim.cmd.DevTrustProject()
 end
@@ -36,3 +38,27 @@ local output={}
 for _,item in ipairs(vim.fn.getqflist()) do output[#output+1]=item.text end
 assert(table.concat(output,'\n'):find('Conftest pytest no autorizado',1,true),vim.inspect(output))
 print('PASS pytest 9.2.0 rechaza conftest.py anidado con destino externo')
+
+local function outcome()
+  vim.fn.setqflist({},' ',{title='Esperando caso hardlink'})
+  vim.cmd.TestProject()
+  assert(vim.wait(10000,function()
+    return vim.fn.getqflist({title=1}).title:find('Pytest · salida ',1,true)
+  end),'Pytest no devolvió resultado')
+  local lines={}
+  for _,item in ipairs(vim.fn.getqflist()) do lines[#lines+1]=item.text end
+  return vim.fn.getqflist({title=1}).title,table.concat(lines,'\n')
+end
+project('nested-hardlink')
+local result, msg=outcome()
+assert(result~='Pytest · salida 0' and msg:find('Conftest pytest no autorizado',1,true),msg)
+assert(not msg:find('conftest-hardlink fue ejecutado',1,true),msg)
+print('PASS rechaza conftest hardlink anidado sin ejecutarlo')
+project('config-hardlink')
+result,msg=outcome()
+assert(result~='Pytest · salida 0' and msg:find('Configuración pytest no acreditada',1,true),msg)
+print('PASS rechaza configuración hardlink antes de interpretarla')
+project('collection-hardlink')
+result,msg=outcome()
+assert(result=='Pytest · salida 0' and msg:find('1 passed',1,true),msg)
+print('PASS no colecciona un test hardlink y conserva el test regular')

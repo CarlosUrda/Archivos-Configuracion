@@ -163,7 +163,7 @@ end
 local omitted={['.git']=true,['.venv']=true,['node_modules']=true,['__pycache__']=true,
   ['.cache']=true,['.pytest_cache']=true,['.tox']=true,['.mypy_cache']=true,['build']=true,
   ['dist']=true,['.cmake']=true}
-function M.exclusions(ctx)
+function M.exclusions(ctx, guard_files)
   local function check_root(d)
     local p,git=marker_root(d)
     return p==ctx.root and git==ctx.git
@@ -179,7 +179,14 @@ function M.exclusions(ctx)
       if seen>30000 then error('Árbol demasiado grande para una operación recursiva comprobada; acota el proyecto') end
       local path=dir..'/'..name
       if not kind then local st=uv.fs_lstat(path); kind=st and st.type end
-      if omitted[name] or kind=='link' or (kind=='directory' and (not check_root(path)
+      local excluded_file=false
+      if guard_files and kind=='file' then
+        local info=uv.fs_lstat(path)
+        excluded_file=not info or info.type~='file'
+          or (platform.windows and platform.real(path)~=path)
+          or (not platform.windows and info.nlink~=1)
+      end
+      if excluded_file or omitted[name] or kind=='link' or (kind=='directory' and (not check_root(path)
           or platform.windows and platform.real(path)~=path)) then
         roots[#roots+1]=path
       elseif kind=='directory' then

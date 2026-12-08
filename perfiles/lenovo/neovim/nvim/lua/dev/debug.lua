@@ -36,6 +36,14 @@ function M.setup()
   local py = require('dev.tools').python()
   if require('dev.tools').resolve({py}) then
     dap.adapters.python = { type='executable',command=py,args={'-B','-m','debugpy.adapter'},options={initialize_timeout_sec=12} }
+    if platform.windows then
+      local env={}
+      for k,v in pairs(platform.runtime_env()) do env[#env+1]=k..'='..v end
+      dap.adapters.python.args={'-I','-B','-m','debugpy.adapter'}
+      -- nvim-dap pasa este array directamente a uv.spawn; el launcher
+      -- debugpy lo hereda, incluso cuando él no invoca Python con -B.
+      dap.adapters.python.options.env=env
+    end
     dap.configurations.python = {{type='python',request='launch',name='Python: archivo actual',
       program='${file}', cwd='${workspaceFolder}', pythonPath=function()
         if platform.windows then return py end
@@ -112,6 +120,16 @@ function M.install_guard(dap)
       error('GDB 15 DAP requiere rutas sin espacios ni caracteres especiales')
     end
     c.cwd,c.program=cwd,file
+    if platform.windows and c.type=='python' then
+      -- Reducir la superficie del adapter: solo el intérprete del perfil
+      -- para depurado y launcher, sin alternativas desde el proyecto.
+      local fixed=require('dev.tools').python()
+      c.python=nil
+      c.pythonPath=fixed
+      c.debugLauncherPython=fixed
+      c.pythonArgs={'-B'}
+      c.env=platform.runtime_overrides()
+    end
     c._dev_origin=ctx.lexical
     c._dev_root=root
     c._dev_ino=ctx.ino

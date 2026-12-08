@@ -6,7 +6,7 @@ $t=$null; $errors=$null
 $source=Join-Path $PSScriptRoot '..\Gestionar-R2.ps1'
 $ast=[System.Management.Automation.Language.Parser]::ParseFile($source,[ref]$t,[ref]$errors)
 if ($errors.Count) { throw 'No se pudo analizar el lanzador.' }
-$names=@('Web-Options','Use-Proxy','Read-Index','Activate-Stage','Require-Verified')
+$names=@('Web-Options','Use-Proxy','Read-Index','Activate-Stage','Require-Verified','Immutable-Files','Check-Integrity')
 foreach ($name in $names) {
  $def=$ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true)
  if ($def.Count -ne 1) {throw "Se esperaba una declaración de $name"}
@@ -15,6 +15,8 @@ foreach ($name in $names) {
 function Assert-Acl([string]$Path) { if (-not (Test-Path -LiteralPath $Path)) {throw 'Ruta de prueba ausente'} }
 $script:escritos=@()
 function Write-Index($Record) { $script:escritos+=@($Record) }
+Set-Item Function:\Check-Seal -Value ${function:Check-Integrity}
+function Assert-Release($Folder) { if (-not (Test-Path -LiteralPath $Folder)) { throw 'Falta el lote' } }
 function Check-Integrity($Folder) { $script:comprobado=$Folder }
 function ExpectedFailure([scriptblock]$Test,[string]$Texto) {
  $caught=$null
@@ -57,6 +59,28 @@ try {
  [IO.File]::WriteAllText($active,'{"activo":"../fuera","anterior":"previa"}')
  ExpectedFailure {Read-Index} 'Índice'
  Write-Output 'OK índice y huella: sin publicar antes de verificar; conserva anterior y rechaza escape'
+ # En el mismo filesystem, el verificador real incluye todos los bytes del
+ # árbol inmune; el modelo no finge ACL NTFS. Dos configuraciones selladas.
+ foreach ($folder in @('config','data','nvim-win64','state','cache')) {
+  [void][IO.Directory]::CreateDirectory((Join-Path $root $folder))
+ }
+ $sealed=Join-Path $root 'data/ejecutable.py'
+ [IO.File]::WriteAllText($sealed,'print(1)')
+ $hash=(Get-FileHash -LiteralPath $sealed -Algorithm SHA256).Hash.ToLowerInvariant()
+ [IO.File]::WriteAllLines($manifest,@("$hash  data/ejecutable.py"))
+ Check-Seal $root
+ [IO.File]::WriteAllText((Join-Path $root 'state/registro.log'),'cambio ordinario')
+ [IO.File]::WriteAllText((Join-Path $root 'cache/rapida'),'cache no ejecutable del proyecto')
+ Check-Seal $root
+ [IO.File]::WriteAllText($sealed,'print(2)')
+ ExpectedFailure {Check-Seal $root} 'Integridad distinta'
+ [IO.File]::WriteAllText($sealed,'print(1)')
+ [IO.File]::WriteAllText((Join-Path $root 'data/inyectado.py'),'print(3)')
+ ExpectedFailure {Check-Seal $root} 'Integridad distinta'
+ Remove-Item -LiteralPath (Join-Path $root 'data/inyectado.py')
+ Check-Seal $root
+ Write-Output 'OK verificador real: uso de state/cache no cambia el sello; fuente alterada o agregada se rechaza'
+
 } finally {
  foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name,$before[$name],'Process') }
  if (Test-Path -LiteralPath $root) {Remove-Item -LiteralPath $root -Recurse}

@@ -35,8 +35,12 @@ for name,cfg in pairs(configs) do
       cmd=function(dispatchers,config)
         local ctx=trust.assert_path(config.root_dir)
         assert(ctx.root==config.root_dir,'Raíz LSP cambió antes del arranque')
-        local argv=platform.windows and assert(t.resolve(cfg[1]),'Herramienta LSP no disponible') or command
-        return vim.lsp.rpc.start(argv,dispatchers,{cwd=ctx.root,detached=false})
+        local argv, env = command, nil
+        if platform.windows then
+          argv=assert(require('dev.windows_tools').for_lsp(cfg[1]),'Herramienta LSP no disponible')
+          env=platform.runtime_overrides()
+        end
+        return vim.lsp.rpc.start(argv,dispatchers,{cwd=ctx.root,detached=false,env=env})
       end,
       init_options=name=='ts_ls' and {maxTsServerMemory=384,disableAutomaticTypingAcquisition=true,
         tsserver={path=t.dir..'/npm/node_modules/typescript/lib/tsserver.js'}} or nil,

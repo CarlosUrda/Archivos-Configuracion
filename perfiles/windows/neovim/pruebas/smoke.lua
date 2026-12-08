@@ -4,6 +4,9 @@ local ok,why=xpcall(function()
   assert(p.windows and vim.version().major==0 and vim.version().minor==12 and vim.version().patch==7)
   assert(vim.g.colors_name=='tokyonight-night')
   assert(vim.o.exrc==false)
+  local cfg=require('lazy.core.config').options
+  assert(cfg.performance.cache.enabled==false and cfg.pkg.enabled==false)
+  assert(cfg.install.missing==false and cfg.checker.enabled==false)
   for _,cmd in ipairs({'DevTrustProject','DevUntrustProject','TestProject','DevAhkValidate','DevPsParse','DevCMakeConfigure'}) do
     assert(vim.fn.exists(':'..cmd)==2,cmd)
   end

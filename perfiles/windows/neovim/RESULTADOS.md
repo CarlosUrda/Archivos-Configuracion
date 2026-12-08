@@ -41,13 +41,38 @@ No se extrapola memoria, E/S, tiempos fríos ni rendimiento al HDD real.
 `Medir.ps1` captura esos valores solo donde Windows permite leerlos; un
 contador no disponible queda vacío, no se sustituye por cero.
 
-## Condiciones antes de fusionar
+## Prueba personal pendiente conforme a CP-ED-0012
 
-Falta un entorno de Windows 11 de pruebas autorizado e independiente.
-En él: aprovisionar con proxy real autorizado y sin datos privados;
-verificar etapa/activación/reversión, DACL y SID, FileId, symlinks/junctions,
-revocación, Git/Gitsigns (sin filtros/hooks ni red), Pytest 3.13, los LSP
-Python/AutoHotkey/PowerShell y DAP Python, CMake/Ninja, terminal, win32yank y
-mediciones específicas. No confundir los fixtures incorporados con resultados
-nativos. La instalación en el equipo destino, el merge y el despliegue no
-forman parte de esta entrega.
+Carlos realizará personalmente la prueba en Windows. No se requiere VM ni
+laboratorio previo; la revisión independiente de código y evidencias no equivale
+a la prueba nativa de uso. Quedan pendientes instalación, proxy real, NTFS/ACL,
+LSP/DAP, terminal, reversión y rendimiento del HDD. No se autoriza fusión
+automática por este checkpoint.
+
+## Subsanaciones focales de PR #4
+
+- CMAKE-ABSENT: el fixture Linux real de CMake/CTest y SQL pasó 8/8.
+  `cmake-absent.lua` ejecuta la rama Windows **modelada**: no presenta la
+  caché de un nieto sin padre a la guarda, configura desde raíz limpia,
+  muestra los tres resultados, normaliza separadores y rechaza el destino
+  enlazado sin invocar otra herramienta. El fixture `Integracion.ps1`
+  prueba la rama nativa y clang/CTest cuando Carlos la ejecute.
+- IMMUTABLE-RUNTIME: después de quitar bytecode solo de un Python aislado
+  de prueba, las 7.550 entradas y sus SHA-256 fueron idénticos antes y
+  después de CMake/SQL y Pytest. Cuatro scripts PowerShell parseados en
+  PowerShell 7 Linux. `Control-gestion.ps1` utiliza el verificador real del
+  manifiesto con archivos locales sintéticos: pasa con cambios fuera del
+  sello, falla si cambia una fuente o aparece código nuevo en `data`;
+  conserva el puntero/la revisión anterior en el modelo, no en NTFS
+  real. Se repitió humo Wine con el cambio de Lazy (23/23 gramáticas;
+  cachés Lua y de paquetes desactivadas). Las cifras de arranque de la
+  tabla son observaciones previas, no una nueva medición nativa.
+- PYTEST-HARDLINK: Pytest 9.2.0 en Neovim Linux aislado 14/14, incluidos
+  los 11 controles previos y rechazo antes de ejecución de un conftest
+  hardlink anidado, rechazo del INI hardlink y exclusión de un test
+  hardlink sin perder el test normal. `Sello-Archivos.py` verifica
+  metadatos desconocidos y el predicado compartido con un hardlink real
+  en Linux. El fixture NTFS no fue ejecutado.
+- DOC-CP0012: validación Windows a cargo de Carlos, sin VM; entrega de
+  código y evidencias separada de acreditación de uso. No se repitieron
+  las otras pruebas ya acreditadas ni se tocó una instalación activa.

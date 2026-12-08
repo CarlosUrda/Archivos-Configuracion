@@ -128,6 +128,7 @@ local pytest_configs={'pytest.toml','.pytest.toml','pytest.ini','.pytest.ini',
   'pyproject.toml','tox.ini','setup.cfg'}
 local pytest_runner=[=[
 from pathlib import Path
+import os
 import stat
 import sys
 import pytest
@@ -141,9 +142,14 @@ count = int(sys.argv[2])
 if sys.platform == "win32":
     # Neutro creado por este Python aislado fuera de la raíz del proyecto.
     # No se heredan TEMP/TMP de la raíz ni se utiliza NUL como configuración.
-    import os
     import tempfile
-    neutral = tempfile.TemporaryDirectory(dir=os.path.dirname(sys.executable))
+    runtime = Path(os.environ["NEOR2_MUTABLE_DIR"])
+    attrs = runtime.lstat()
+    if not stat.S_ISDIR(attrs.st_mode) or runtime.resolve(strict=True) != runtime or (
+        getattr(attrs, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise SystemExit("Área privada de Pytest no acreditada.")
+    neutral = tempfile.TemporaryDirectory(dir=runtime)
     config = Path(neutral.name) / "pytest.ini"
     with config.open("xb") as file:
         file.write(b"[pytest]\n")
@@ -152,9 +158,32 @@ else:
     config = Path("/dev/null")
     if not stat.S_ISCHR(config.lstat().st_mode) or config.resolve() != config:
         raise SystemExit("El fichero de configuración vacío de confianza no está disponible.")
+def attributes_safe(info):
+    return not getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+
 def not_reparse(path):
-    attrs = getattr(path.lstat(), "st_file_attributes", 0)
-    return not attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    return attributes_safe(path.lstat())
+
+def regular_identity(info):
+    if (not stat.S_ISREG(info.st_mode) or not attributes_safe(info)
+            or getattr(info, "st_nlink", None) != 1
+            or not getattr(info, "st_ino", 0) or not getattr(info, "st_dev", 0)):
+        return None
+    return (info.st_dev, info.st_ino)
+
+def single_regular(path):
+    # lstat y fstat deben acreditar el mismo archivo regular, sin otro
+    # enlace. Se rechazan contadores/identidades desconocidos, incluso
+    # cuando resolve() y el nombre de la entrada no revelan el hardlink.
+    original = regular_identity(path.lstat())
+    if not original or path.resolve(strict=True) != path:
+        return False
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags)
+    try:
+        return original == regular_identity(os.fstat(fd)) == regular_identity(path.lstat())
+    finally:
+        os.close(fd)
 
 def checked_chain(path):
     if sys.platform != "win32":
@@ -168,7 +197,7 @@ def checked_chain(path):
 for candidate in map(Path, sys.argv[3:3+count]):
     # Revalidar inmediatamente antes de leer; los enlaces nunca se interpretan
     # como una configuración autorizada, ni siquiera si apuntan a la raíz.
-    if not checked_chain(candidate) or candidate.parent.resolve(strict=True) != root or candidate.resolve(strict=True) != candidate or not stat.S_ISREG(candidate.lstat().st_mode):
+    if not checked_chain(candidate) or candidate.parent.resolve(strict=True) != root or not single_regular(candidate):
         raise SystemExit("Configuración pytest no acreditada: " + str(candidate))
     if load_config_dict_from_file(candidate) is not None:
         config = candidate
@@ -203,9 +232,7 @@ class ConftestBoundary:
         def guarded_import(path, *args, **kwargs):
             try:
                 allowed = (admitted_directory(path.parent)
-                           and not_reparse(path)
-                           and stat.S_ISREG(path.lstat().st_mode)
-                           and path.resolve(strict=True) == path)
+                           and single_regular(path))
             except (OSError, RuntimeError) as error:
                 raise pytest.UsageError(f"No se pudo verificar conftest: {path}") from error
             if not allowed:
@@ -228,6 +255,7 @@ local function pytest_env()
   -- No se instalan ni descubren plugins por entrada automática; los plugins
   -- explícitos de la configuración/conftest acreditados son intencionados.
   env.PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'
+  if platform.windows then env.NEOR2_MUTABLE_DIR=platform.runtime() end
   return env
 end
 vim.api.nvim_create_user_command('TestProject',function()
@@ -260,7 +288,7 @@ vim.api.nvim_create_user_command('TestProject',function()
   vim.list_extend(args,configs)
   vim.list_extend(args,{'-q','--tb=short','--rootdir',root,'--confcutdir',root,
                         '--disable-plugin-autoload'})
-  for _,path in ipairs(trust.exclusions(ctx)) do args[#args+1]='--ignore='..path end
+  for _,path in ipairs(trust.exclusions(ctx,true)) do args[#args+1]='--ignore='..path end
   args[#args+1]=root
   execute('Pytest',args,root,'%f:%l: %m,%m',pytest_env())
 end,{})

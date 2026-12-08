@@ -55,5 +55,19 @@ function M.resolve(argv)
   elseif exe then result={exe} end
   if result then return vim.list_extend(result,vim.list_slice(argv,2)) end
 end
+function M.for_lsp(argv)
+  local cmd=M.resolve(argv)
+  if not cmd then return end
+  local original=argv[1]
+  if original==M.python() then
+    table.insert(cmd,2,'-I')
+  elseif original=='lua-language-server' then
+    local area=p.runtime()
+    vim.list_extend(cmd,{'--logpath='..area..'/luals-log','--metapath='..area..'/luals-meta'})
+  elseif original=='powershell-lsp' then
+    vim.list_extend(cmd,{'-LogPath',p.runtime()..'/powershell-editor-services.log'})
+  end
+  return cmd
+end
 function M.python() return p.venv(root..'/tools/python') end
 return M

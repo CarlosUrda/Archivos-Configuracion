@@ -57,8 +57,8 @@ protegida para usuario/SYSTEM; rechaza acceso de escritura de otros principales
 fuera de su perímetro. Rechaza reparse points en la ruta y los directorios
 inmutables. MinGit se ejecuta con el adaptador de R2 y confines propios; el
 proxy se usa para aprovisionar, no abre red a Git interno. Pytest usa un ini
-vacío privado creado con exclusividad junto al Python del perfil cuando no
-hay configuración local validada, sin importación de ancestros ni plugins
+vacío privado creado con exclusividad en el estado del perfil cuando no hay
+configuración local validada, sin importación de ancestros ni plugins
 automáticos, y aplica la guarda de conftest de R2, con chequeo de reparse.
 Los servidores se preparan localmente, se resuelven de manera diferida al abrir
 un proyecto confiable y no reciben permiso desde PATH del proyecto. Los
@@ -128,15 +128,40 @@ reemplazo en el mismo volumen, con bloqueo de gestión y vaciado previo del
 fichero. No se afirma recuperación ante corte de corriente; inspecciona las
 versiones y vuelve a verificar antes de reactivar.
 
-## Evidencia y puertas pendientes
+## Evidencia y prueba personal pendiente (CP-ED-0012)
 
-Ver [resultados](RESULTADOS.md). `pruebas/Integracion.ps1` genera solo un
-fixture sintético de prueba; `pruebas/Medir.ps1 -Perfil <directorio>` compara
-`--clean` y R2, mide pared, RSS/CPU observadas e I/O de Win32 si el proceso
-expone los contadores. El primer arranque observado no equivale a caché fría
-garantizada. Ningún instrumento debe alterar los perfiles operativos ni la
-caché del SO. Medir en una VM o equipo no corporativo, con su hardware y
-restricciones documentados. No fusionar o desplegar hasta auditar específicamente
-las garantías NTFS/ACL, Git de lectura sin filtros, preparación/proxy, pruebas
-LSP (Python/AHK/PowerShell), Debugpy y reversión. Lo no ejecutado no figura como
-favorable.
+Ver [resultados](RESULTADOS.md). Leni audita independientemente el código y las
+evidencias disponibles. No se exige VM ni laboratorio Windows previo. Carlos
+descargará y ejecutará personalmente la prueba de Windows de destino; no se
+autoriza aquí el merge automático, la instalación remota ni la acreditación
+funcional nativa por inferencia. Quedan pendientes en su entorno NTFS/ACL/FileId,
+proxy, LSP/DAP, terminal, instalación/rollback y rendimiento, sin fingir resultados.
+
+`pruebas/Integracion.ps1` genera solo un fixture sintético, con CMake desde raíz
+limpia, rechazo de junction, SQL y Pytest con archivos normales y hardlinks.
+La configuración y los conftest requieren un único enlace, archivo regular,
+identidad consistente entre metadatos de ruta y descriptor, y encierro dentro
+del proyecto. Valores de identidad o nlink desconocidos se rechazan. Se
+descartan tests regulares multienlace de la colección; la protección no impide
+que código confiable importe deliberadamente otros módulos.
+
+`pruebas/Medir.ps1 -Perfil <directorio>` compara `--clean` y R2, mide pared,
+RSS/CPU observadas e I/O de Win32 si el proceso expone los contadores. El
+primer arranque observado no equivale a caché fría garantizada. No alterar los
+perfiles operativos ni la caché del SO.
+
+### Árboles sellados y estado durante el uso
+
+La verificación sigue cubriendo todos los archivos de `config`, `data` y
+`nvim-win64`, incluidos los ejecutables y cualquier archivo agregado: no se
+permite una excepción para `__pycache__`. `-B` se pasa antes de `-c`/`-m` a
+Python, también con `-I`. Debugpy usa ese control en el adaptador y el
+depurado; el launcher hereda la prohibición de generar bytecode del adaptador.
+El ini neutro temporal de Pytest, los logs de PSES/LuaLS, los metadatos de LuaLS
+y la caché de análisis de módulos PowerShell se dirigen al estado; Node inicia
+sin compilación persistente. Lazy desactiva en Windows las cachés Lua ejecutables y el caché de paquete,
+Tokyonight desactiva su caché propia, y Telescope/DAP guardan histórico/logs fuera de los árboles
+sellados. Instalar o actualizar plugins o parsers manualmente desde Neovim sí
+cambia la versión y se rechaza al verificar: usar una revisión nueva del
+gestor. La verificación vuelve a comprobar el sello después del uso sintético
+y antes del retorno a una versión anterior.

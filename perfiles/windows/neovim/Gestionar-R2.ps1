@@ -61,11 +61,19 @@ function Set-Profile([string]$Folder) {
  $env:NVIM_APPNAME='nvim'
  foreach ($pair in @('CONFIG:config','DATA:data','STATE:state','CACHE:cache')) {
   $name,$sub=$pair.Split(':')
-  [Environment]::SetEnvironmentVariable(('XDG_'+$name+'_HOME'),(Join-Path $Folder $sub),'Process')
+  $localDir=Join-Path $Folder $sub
+  Assert-Acl $localDir
+  [Environment]::SetEnvironmentVariable(('XDG_'+$name+'_HOME'),$localDir,'Process')
  }
  foreach ($name in @('VIM','VIMRUNTIME','VIMINIT','EXINIT','LUA_PATH','LUA_CPATH','NVIM')) {
   [Environment]::SetEnvironmentVariable($name,$null,'Process')
  }
+ # Solo el proceso del perfil y sus hijos. No aceptar caches/configs
+ # heredados que redirijan escrituras a data ni carguen código por entorno.
+ Get-ChildItem Env: | Where-Object Name -Match '^(PYTHON|NODE_OPTIONS$|NODE_PATH$|NODE_COMPILE_CACHE$|DEBUGPY_LOG_DIR$)' |
+  ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name,$null,'Process') }
+ $env:PYTHONDONTWRITEBYTECODE='1'
+ $env:NODE_DISABLE_COMPILE_CACHE='1'
 }
 function Assert-Release([string]$Folder) {
  Assert-Acl $Folder
@@ -88,7 +96,13 @@ function Read-Index {
 }
 function Immutable-Files([string]$Folder) {
  $todo=[Collections.Generic.Stack[string]]::new()
- foreach ($piece in @('config','data','nvim-win64')) { $todo.Push((Join-Path $Folder $piece)) }
+ foreach ($piece in @('config','data','nvim-win64')) {
+  $part=Get-Item -LiteralPath (Join-Path $Folder $piece) -Force
+  if (-not $part.PSIsContainer -or ($part.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+   throw "Raíz sellada distinta: $piece"
+  }
+  $todo.Push($part.FullName)
+ }
  while ($todo.Count) {
   $dir=$todo.Pop()
   foreach ($e in Get-ChildItem -LiteralPath $dir -Force) {
@@ -290,7 +304,7 @@ function Activate-Stage([string]$Folder,[string]$Name,[switch]$AlreadyChecked) {
 if ($Proxy -and ($Proxy.UserInfo -or $Proxy.Scheme -notin @('http','https') -or
     $Proxy.AbsolutePath -ne '/' -or $Proxy.Query -or $Proxy.Fragment)) { throw 'Usa un proxy HTTP(S) sin ruta ni credenciales.' }
 if ($ProxyCredencialesWindows -and -not $Proxy) { throw 'Indica el proxy autorizado.' }
-$managedEnv='^(HTTP_PROXY$|HTTPS_PROXY$|ALL_PROXY$|NO_PROXY$|NPM_CONFIG_|NODE_OPTIONS$|NODE_PATH$|PIP_|PYTHON|NVIM_APPNAME$|NVIM$|NEOVIM_R2_|VIM$|VIMRUNTIME$|VIMINIT$|EXINIT$|LUA_PATH$|LUA_CPATH$|XDG_(CONFIG|DATA|STATE|CACHE)_HOME$)'
+$managedEnv='^(HTTP_PROXY$|HTTPS_PROXY$|ALL_PROXY$|NO_PROXY$|NPM_CONFIG_|NODE_OPTIONS$|NODE_PATH$|NODE_(DISABLE_)?COMPILE_CACHE$|DEBUGPY_LOG_DIR$|PIP_|PYTHON|NVIM_APPNAME$|NVIM$|NEOVIM_R2_|VIM$|VIMRUNTIME$|VIMINIT$|EXINIT$|LUA_PATH$|LUA_CPATH$|XDG_(CONFIG|DATA|STATE|CACHE)_HOME$)'
 $previous=@{}
 Get-ChildItem Env: | Where-Object Name -Match $managedEnv | ForEach-Object {$previous[$_.Name]=$_.Value}
 try {
