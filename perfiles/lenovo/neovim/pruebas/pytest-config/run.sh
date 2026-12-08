@@ -84,4 +84,41 @@ done
 ln -s "$fixture/pytest.ini" "$fixture/symlink/.pytest.ini"
 ln -s "$fixture/ambient/ambient_plugin.py" "$fixture/symlink/conftest.py"
 printf 'def test_no_launch():\n    raise AssertionError("No debería entrar en este proyecto")\n' >"$fixture/symlink/test_scope.py"
+# El fichero externo es inerte; nunca se ejecuta el perfil anterior.
+for p in nested-local nested-link nested-scope; do
+  mkdir -p "$fixture/$p/deep/another"
+  printf 'all:\n\t@true\n' >"$fixture/$p/Makefile"
+  printf 'source = True\n' >"$fixture/$p/source.py"
+done
+printf '# Fichero externo de datos\n' >"$fixture/ambient/conftest.py"
+printf 'def test_never_runs(): pass\n' >"$fixture/nested-link/deep/another/test_scope.py"
+ln -s "$fixture/ambient/conftest.py" "$fixture/nested-link/deep/another/conftest.py"
+cat >"$fixture/nested-local/deep/another/conftest.py" <<'PY2'
+import pytest
+@pytest.fixture
+def nested_fixture():
+    return "local anidado"
+PY2
+cat >"$fixture/nested-local/deep/another/test_scope.py" <<'PY2'
+from pathlib import Path
+def test_nested(nested_fixture):
+    assert nested_fixture == "local anidado"
+    Path("nested-local.passed").touch()
+PY2
+# Los nombres test* participan en la precarga previa a la colección.
+mkdir "$fixture/nested-scope/test_child" "$fixture/ambient/test_external"
+printf 'all:\n\t@true\n' >"$fixture/nested-scope/test_child/Makefile"
+printf '# Conftest ajeno al proyecto autorizado\n' >"$fixture/nested-scope/test_child/conftest.py"
+printf '# Conftest externo\n' >"$fixture/ambient/test_external/conftest.py"
+ln -s "$fixture/ambient/test_external" "$fixture/nested-scope/test_link"
+printf 'def test_excluded(): assert False\n' >"$fixture/nested-scope/test_child/test_scope.py"
+printf 'def test_excluded(): assert False\n' >"$fixture/ambient/test_external/test_scope.py"
+cat >"$fixture/nested-scope/deep/test_scope.py" <<'PY2'
+from pathlib import Path
+def test_boundaries(pytestconfig):
+    plugins = [str(name) for name, _ in pytestconfig.pluginmanager.list_name_plugin()]
+    assert not any("test_child/conftest.py" in name for name in plugins)
+    assert not any("test_link/conftest.py" in name or "test_external/conftest.py" in name for name in plugins)
+    Path("nested-scope.passed").touch()
+PY2
 PYTEST_ADDOPTS="-c $fixture/pytest.ini" PYTEST_PLUGINS=ambient_plugin PYTHONPATH="$fixture/ambient"  XDG_CONFIG_HOME="$d" XDG_DATA_HOME="$dependencies/data" XDG_STATE_HOME="$fixture/state" XDG_CACHE_HOME="$fixture/cache"  NEO_PYTEST_FIXTURE="$fixture" timeout 60 "${NVIM_BIN:-nvim}" --headless -i NONE  "+lua local ok,e=pcall(dofile,[[$d/pruebas/pytest-config/verify.lua]]);if not ok then print(e);vim.cmd.cquit() end" '+qa!'

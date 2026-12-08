@@ -59,4 +59,6 @@ bash pruebas/git-entorno.sh
 bash pruebas/pytest-config/run.sh "$perfil" "$HOME/Agentes/Dot/temporal/pytest-config-auditoria"
 ```
 
+La carga automática de `conftest.py` se comprueba antes de cada importación, también en la precarga de directorios `test*`. Se preservan los archivos regulares anidados del proyecto. Los proyectos hijos, los directorios excluidos y los enlaces a directorios no entran en la precarga; un `conftest.py` enlazado que se intente cargar se rechaza. Este adaptador utiliza dos puntos internos de **Pytest 9.2.0**: si el entorno elegido proporciona otra versión, `:TestProject` se detiene y no ejecuta la suite. No es un sandbox de código autorizado ni protege frente a modificaciones concurrentes hostiles del sistema de archivos.
+
 Para la segunda prueba se reutiliza el perfil aislado con la versión bloqueada de Pytest. Ambas regresiones forman parte también de `pruebas/validar-paquete.sh`.

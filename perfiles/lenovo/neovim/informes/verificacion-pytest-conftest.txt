@@ -1,0 +1,16 @@
+Neovim Lenovo R2 — salida de los controles Pytest 9.2.0
+PASS pytest 9.2.0 inherited
+PASS pytest 9.2.0 local-conf
+PASS pytest 9.2.0 setup-conf
+PASS pytest 9.2.0 hidden-toml
+PASS pytest 9.2.0 hidden-ini
+PASS pytest 9.2.0 pyproject-conf
+PASS pytest 9.2.0 nested-local
+PASS pytest 9.2.0 nested-scope
+PASS pytest 9.2.0 rechaza .pytest.ini enlazado fuera de la raíz
+PASS pytest 9.2.0 rechaza conftest.py enlazado fuera de la raíz
+PASS pytest 9.2.0 rechaza conftest.py anidado con destino externo
+
+Wayland: primera ejecución interrumpida por longitud de ruta del socket UNIX de Sway aislado.
+Repetición únicamente de portapapeles con ruta temporal corta: PASS.
+Comprobación de salud completada en el mismo perfil de ensayo.

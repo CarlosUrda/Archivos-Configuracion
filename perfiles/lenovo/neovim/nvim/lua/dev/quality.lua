@@ -105,6 +105,9 @@ from pathlib import Path
 import stat
 import sys
 import pytest
+
+if pytest.__version__ != "9.2.0":
+    raise SystemExit("TestProject requiere Pytest 9.2.0 para verificar la carga de conftest.")
 from _pytest.config.findpaths import load_config_dict_from_file
 
 root = Path(sys.argv[1])
@@ -120,7 +123,48 @@ for candidate in map(Path, sys.argv[3:3+count]):
     if load_config_dict_from_file(candidate) is not None:
         config = candidate
         break
-raise SystemExit(pytest.main(["-c", str(config), *sys.argv[3+count:]]))
+args = sys.argv[3+count:]
+excluded = tuple(Path(arg.removeprefix("--ignore=")) for arg in args
+                 if arg.startswith("--ignore="))
+
+# El descarte de nodos de colección no controla la precarga de conftest.
+# Este adaptador depende de dos puntos internos de la versión acreditada.
+
+class ConftestBoundary:
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_load_initial_conftests(self, early_config):
+        manager = early_config.pluginmanager
+        import_conftest = manager._importconftest
+
+        def admitted_directory(path):
+            return (path.is_relative_to(root)
+                    and not any(path.is_relative_to(item) for item in excluded)
+                    and path.resolve(strict=True) == path)
+
+        def in_scope(path):
+            # Se aplica también al listado test* que Pytest precarga antes
+            # de consultar --ignore y se conserva durante toda la colección.
+            try:
+                return admitted_directory(path)
+            except (OSError, RuntimeError) as error:
+                raise pytest.UsageError(f"No se pudo verificar el ámbito de conftest: {path}") from error
+
+        def guarded_import(path, *args, **kwargs):
+            try:
+                allowed = (admitted_directory(path.parent)
+                           and stat.S_ISREG(path.lstat().st_mode)
+                           and path.resolve(strict=True) == path)
+            except (OSError, RuntimeError) as error:
+                raise pytest.UsageError(f"No se pudo verificar conftest: {path}") from error
+            if not allowed:
+                raise pytest.UsageError(f"Conftest pytest no autorizado: {path}")
+            return import_conftest(path, *args, **kwargs)
+
+        manager._is_in_confcutdir = in_scope
+        manager._importconftest = guarded_import
+        return (yield)
+
+raise SystemExit(pytest.main(["-c", str(config), *args], plugins=[ConftestBoundary()]))
 ]=]
 local function pytest_env()
   local env=vim.fn.environ()
