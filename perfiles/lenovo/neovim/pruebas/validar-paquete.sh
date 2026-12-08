@@ -21,6 +21,7 @@ chmod 700 "$launch"
 bash "$here/bin/preflight.sh" pruebas
 bash "$here/pruebas/git-entorno.sh"
 python3 -B "$here/pruebas/test-lock-gramaticas.py"
+NEOVIM_R2_TS_LOCK="$here/locks/parsers.lock.json" "$launch" --headless -i NONE "+lua dofile([[$here/pruebas/treesitter.lua]])"
 bash "$here/pruebas/preparar-fixture.sh" "$work/base"
 (cd "$work/base"; "$launch" --headless -i NONE '+lua dofile("verify.lua")')
 python3 -B "$here/pruebas/normal_pty.py" "$launch"

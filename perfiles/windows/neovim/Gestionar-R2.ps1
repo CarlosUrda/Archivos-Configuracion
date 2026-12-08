@@ -288,6 +288,9 @@ function Verify-Stage([string]$Folder) {
  Set-Profile $Folder
  $env:NEOVIM_R2_PRUEBA=Join-Path $PSScriptRoot 'pruebas\smoke.lua'
  Invoke-Tool (Join-Path $Folder 'nvim-win64\bin\nvim.exe') @('--headless','-i','NONE','+lua dofile(vim.env.NEOVIM_R2_PRUEBA)','+qa!')
+ $env:NEOVIM_R2_TS_LOCK=Join-Path $common 'locks\parsers.lock.json'
+ $env:NEOVIM_R2_TS_PRUEBA=Join-Path $common 'pruebas\treesitter.lua'
+ Invoke-Tool (Join-Path $Folder 'nvim-win64\bin\nvim.exe') @('--headless','-i','NONE','+lua dofile(vim.env.NEOVIM_R2_TS_PRUEBA)')
  & (Join-Path $PSScriptRoot 'pruebas\Integracion.ps1') -Perfil $Folder
  Check-Integrity $Folder
  $stamp=Join-Path $Folder 'verificada.sha256'
