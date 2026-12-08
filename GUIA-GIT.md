@@ -17,7 +17,7 @@ Esta revisión unifica la configuración histórica de este repositorio con las 
 | Ramas nuevas | init.defaultBranch=main; no cambia ninguna rama existente. |
 | Identidad | user.useConfigOnly=true; nombre y correo explícitos en configuración local. No adivinar identidades. |
 | Pull | pull.rebase=merges conserva la estructura de merges al rebasar; no es una política de integración de PR. Una opción branch.<nombre>.rebase puede prevalecer. Se omite branch.autosetuprebase=always para no imponer un rebase booleano en nuevas ramas. |
-| Merge | merge.ff=false conserva un commit de fusión cuando Git ejecuta una fusión no fast-forward forzada; conflictStyle=diff3 incluye el ancestro común. No autoriza fusiones. |
+| Merge | merge.ff=false solicita un commit de fusión incluso cuando sería posible un avance rápido (si hay cambios que integrar); conflictStyle=diff3 incluye el ancestro común. No autoriza fusiones. |
 | Push | push.default=upstream conserva el comportamiento histórico; solo es adecuado cuando la rama de seguimiento es el destino pretendido. En caso de duda usar git push --dry-run y un destino explícito; simple es alternativa más conservadora. |
 | Diff | renames=true de la configuración reciente. La detección de copias se puede solicitar con git diff -C cuando sea necesaria. |
 | Herramientas | Vimdiff para diff y merge. Se conservan las preferencias históricas de no preguntar antes de lanzar el editor por cada archivo. |
