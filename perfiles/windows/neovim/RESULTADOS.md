@@ -17,7 +17,11 @@
   DAP Python/GDB, Git y Pytest. Controles adicionales `git-entorno.sh`: 3/3;
   `pytest-config/run.sh`: 11/11. No se repitió la batería íntegra de R2 ni se
   cambió un perfil activo. PowerShell 7.7.0 Linux: análisis sintáctico mediante
-  `Language.Parser.ParseFile` de los tres scripts `.ps1`, sin errores.
+  `Language.Parser.ParseFile` de los cuatro scripts `.ps1`, sin errores. `Control-gestion.ps1` pasó en
+  PowerShell 7 Linux: preparación de opciones HTTPS y no desvío de proxy al
+  nivel de configuración; rechazo de versión sin sello/alterada, conservación
+  de versión anterior, índice desactivado y rechazo de traversal. Usa datos
+  sintéticos y modelo de escritura; no prueba el proxy ni la escritura NTFS.
 - PyPI: 30 ruedas descargadas en modo de destino CPython 3.13 x64, sin build ni
   ejecución, contrastadas por nombre y hash con la metadata HTTPS de la
   publicación. No equivale a instalar el entorno en Windows nativo.

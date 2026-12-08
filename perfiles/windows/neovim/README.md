@@ -66,29 +66,53 @@ servicios que no existen no se inician. Node/TS conserva límite de memoria,
 carga diferida y sin descarga automática de tipos; compilar las gramáticas
 se realiza una vez por versión, con dos trabajos.
 
-## Reproducir (solo Windows de pruebas autorizado)
+## Prueba personal en Windows
 
-Desde un checkout local revisado y de confianza, PowerShell x64, Windows 11 NTFS
-local y Python x64 3.13 ya instalado. No usar terminal de administrador ni cambiar
-la política de ejecución. Si impide ejecutar scripts, la autorización operativa
-debe decidirlo; no se deshabilita desde el instalador.
+Descarga la revisión exacta y verifica SHA-256 con la instrucción fijada en el
+comentario de entrega de la PR. No uses «Download ZIP» de una rama flotante.
+No ejecutes scripts de este perfil en una sesión elevada. No se toca el PATH,
+las asociaciones, la política de ejecución ni la configuración de otro Neovim.
+
+En una ventana PowerShell x64, desde la raíz de la revisión descargada y
+verificada (ajusta la ruta al **Python x64 3.13 que ya tienes instalado**):
 
 ```powershell
 cd perfiles/windows/neovim
-.\Gestionar-R2.ps1 -Accion Preparar -Version r2-win-001 -Python C:\Ruta\Revisada\python.exe
-.\Gestionar-R2.ps1 -Accion Verificar -Version r2-win-001
-.\Gestionar-R2.ps1 -Accion Activar -Version r2-win-001
+.\Gestionar-R2.ps1 -Accion Instalar -Python 'C:\Ruta\A\Python313\python.exe'
 .\Gestionar-R2.ps1 -Accion Abrir -ArgumentosEditor @('.')
 ```
 
-Para red autorizada que requiera proxy, añadir a **Preparar** `-Proxy
-http://servidor:puerto` (usando la dirección local real), nunca usuario/clave en
-el URI. Opcional `-ProxyCredencialesWindows` solo para las descargas HTTPS del
-instalador con autenticación integrada admitida por PowerShell; pip/npm/curl usan
-las variables de proxy de ese proceso y no reutilizan implícitamente credenciales
-de GCM. Si alguna etapa no alcanza su origen mediante la política de red, falla
-sin activar nada. No se desactiva TLS; para una CA autorizada usar la gestión
-habitual de certificados del entorno. No añadir CA ni proxy reales al repo.
+**Instalar** hace una comprobación de red, prepara una versión privada nueva,
+ejecuta las verificaciones locales y solo activa si todo pasó. No abre Neovim
+hasta que se pida `Abrir`. Requiere Windows 11 x64, volumen fijo NTFS,
+PowerShell 5.1 o 7 x64 y espacio para la preparación. El perfil se guarda en
+`%LOCALAPPDATA%\Neovim-R2`, sin reemplazar ninguno existente. Si la política de
+ejecución impide ejecutar scripts, detente y consulta la política autorizada.
+No añadas un bypass para pasar la prueba.
+
+**Si necesitas proxy manual:** añade a **Instalar** `-Proxy 'http://proxy:puerto'`.
+Puedes ejecutar antes (no escribe perfil) `-Accion Diagnosticar -Proxy
+'http://proxy:puerto'`. Comprueba HTTPS separado en PowerShell y curl para
+los orígenes de instalación, no acredita permisos de todos los archivos ni
+el uso de npm/pip. Si PowerShell necesita autenticación integrada admitida,
+añade `-ProxyCredencialesWindows` también. No pongas usuario o contraseña en
+el URI. pip, npm y curl no heredan credenciales de GCM ni garantizan el mismo
+esquema de autenticación integrada; si alguna etapa recibe un 407 no se activará.
+No se desactiva TLS ni se cambian certificados. Las variables de la operación se
+restauran al terminar.
+
+**Si falla:** copia el nombre de la etapa y su error, sin direcciones privadas,
+credenciales o rutas de documentos. La versión anterior queda intacta. Para
+repetir tras resolverlo, añade `-Version r2-win-002` a Instalar; no se reusa una
+preparación parcial. Para decidir manualmente cuándo activar en vez de hacerlo
+junto, se conservan las acciones `Preparar`, `Verificar` y `Activar` con el mismo
+`-Version`.
+
+**Volver atrás:** cierra el editor y ejecuta
+`.\Gestionar-R2.ps1 -Accion Revertir`. Devuelve el lanzador privado a la versión
+anterior verificada. Si solo instalaste una, desactiva el lanzador; puedes
+reactivarla con `-Accion Activar`. No borra ni sobrescribe perfiles ni herramientas
+globales.
 
 Preparar obtiene ZIP/versiones por URL HTTPS y hash, plugins del pin común por
 archivo y huella, Python por wheels x64 3.13 con hashes exactos, npm con
@@ -99,15 +123,10 @@ archivos de plugin. No afirma que los DLL compilados en toolchains distintos
 deban ser bit a bit idénticos. Presupuesto inicial prudente: varios GiB transitorios
 para PSES, LLVM y Python; medir capacidad antes de preparar en HDD.
 
-Para actualizar, usar un identificador nuevo y repetir preparación, verificación
-y activación. La preparación parcial no se activa ni se reutiliza. No mover un
-venv ya preparado a otra ruta. Activar cambia solo el puntero de versión, mediante
-reemplazo en el mismo volumen con bloqueo de gestión y vaciado previo del fichero.
-Para volver, cerrar el editor y ejecutar `-Accion Revertir`; devuelve la versión
-anterior verificada y conserva las dos. Si es la primera versión, dejar de usar
-el lanzador: no se cambió la instalación habitual. No se afirma recuperación ante
-corte de corriente durante actualización; inspeccionar ambos directorios y volver
-a verificar antes de reactivar. No borrar revisiones antes de comprobar retorno.
+No muevas un venv preparado a otra ruta. Activar cambia solo el puntero mediante
+reemplazo en el mismo volumen, con bloqueo de gestión y vaciado previo del
+fichero. No se afirma recuperación ante corte de corriente; inspecciona las
+versiones y vuelve a verificar antes de reactivar.
 
 ## Evidencia y puertas pendientes
 

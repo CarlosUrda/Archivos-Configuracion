@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
- [Parameter(Mandatory)][ValidateSet('Preparar','Verificar','Activar','Abrir','Revertir')][string]$Accion,
+ [Parameter(Mandatory)][ValidateSet('Diagnosticar','Instalar','Preparar','Verificar','Activar','Abrir','Revertir')][string]$Accion,
  [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,40}$')][string]$Version = 'r2-win-001',
  [string]$Python, [uri]$Proxy, [switch]$ProxyCredencialesWindows,
  [Parameter(ValueFromRemainingArguments)][string[]]$ArgumentosEditor
@@ -83,7 +83,7 @@ function Read-Index {
  Assert-Acl $active
  $p=Get-Content -LiteralPath $active -Raw | ConvertFrom-Json
  $re='^[a-zA-Z0-9][a-zA-Z0-9_-]{0,40}$'
- if ($p.activo -notmatch $re -or ($p.anterior -ne '' -and $p.anterior -notmatch $re)) { throw 'Índice de activación inválido.' }
+ if (($p.activo -ne '' -and $p.activo -notmatch $re) -or ($p.anterior -ne '' -and $p.anterior -notmatch $re)) { throw 'Índice de activación inválido.' }
  return $p
 }
 function Immutable-Files([string]$Folder) {
@@ -128,11 +128,8 @@ function Get-Archive([string]$Url,[string]$Hash,[string]$Dest,[string]$Temp) {
   throw 'Origen HTTPS o huella no admitidos.'
  }
  $archive=Join-Path $Temp ([guid]::NewGuid().ToString()+'.zip')
- $opts=@{ Uri=$Url; OutFile=$archive; UseBasicParsing=$true; TimeoutSec=180 }
- if ($Proxy) {
-  $opts.Proxy=$Proxy
-  if ($ProxyCredencialesWindows) {$opts.ProxyUseDefaultCredentials=$true}
- }
+ $opts=Web-Options $Url 600
+ $opts.OutFile=$archive
  Invoke-WebRequest @opts
  if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine $Hash) { throw "Huella distinta: $Url" }
  Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -201,7 +198,6 @@ function Stage([string]$Folder) {
   ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name,$null,'Process') }
  # Expulsar configuración heredada antes de devolver control a los gestores.
  $env:NODE_OPTIONS=$null
- if ($Proxy) { $env:HTTPS_PROXY=$Proxy.AbsoluteUri; $env:HTTP_PROXY=$Proxy.AbsoluteUri }
  $env:PIP_CONFIG_FILE='NUL'
  $venv=Join-Path $tools 'python'
  Invoke-Tool $Python @('-I','-B','-m','venv',$venv)
@@ -239,50 +235,110 @@ if (!p || Object.entries(p).some(([k,v]) => k && (v.link ||
  [IO.File]::WriteAllLines((Join-Path $Folder 'MANIFIESTO.sha256'),[string[]]$inventory)
  [IO.File]::WriteAllText((Join-Path $Folder 'lista.ok'),'Preparada; no activa.')
 }
-if ($Proxy -and ($Proxy.UserInfo -or $Proxy.Scheme -notin @('http','https'))) { throw 'URI de proxy sin credenciales HTTP(S).' }
-if ($ProxyCredencialesWindows -and -not $Proxy) { throw 'Indica el proxy autorizado.' }
-Private-Root
-[void][IO.Directory]::CreateDirectory($versions)
-Assert-Acl $versions
-$folder=Join-Path $versions $Version
-if ($Accion -eq 'Abrir') {
- $p=Read-Index
- if (-not $p.activo) { throw 'No hay revisión activada.' }
- $folder=Join-Path $versions $p.activo
- Assert-Release $folder
- Set-Profile $folder
- & (Join-Path $folder 'nvim-win64\bin\nvim.exe') @ArgumentosEditor
- exit $LASTEXITCODE
-}
-$lock=Join-Path $root 'gestion.lock'
-if (Test-Path -LiteralPath $lock) { Assert-Acl $lock }
-$f=[IO.File]::Open($lock,'OpenOrCreate','ReadWrite','None')
-try {
- switch ($Accion) {
-  'Preparar' { Stage $folder }
-  'Verificar' {
-   Check-Integrity $folder
-   Set-Profile $folder
-   $env:NEOVIM_R2_PRUEBA=Join-Path $PSScriptRoot 'pruebas\smoke.lua'
-   Invoke-Tool (Join-Path $folder 'nvim-win64\bin\nvim.exe') @('--headless','-i','NONE','+lua dofile(vim.env.NEOVIM_R2_PRUEBA)','+qa!')
-   & (Join-Path $PSScriptRoot 'pruebas\Integracion.ps1') -Perfil $folder
-   Check-Integrity $folder
-   $stamp=Join-Path $folder 'verificada.sha256'
-   if (Test-Path -LiteralPath $stamp) { Assert-Acl $stamp }
-   [IO.File]::WriteAllText($stamp,(Get-FileHash -LiteralPath (Join-Path $folder 'MANIFIESTO.sha256') -Algorithm SHA256).Hash)
-  }
-  'Activar' {
-   Check-Integrity $folder
-   Require-Verified $folder
-   $p=Read-Index
-   if ($p.activo -ne $Version) { Write-Index @{activo=$Version;anterior=$p.activo} }
-  }
-  'Revertir' {
-   $p=Read-Index
-   if (-not $p.anterior) { throw 'No hay versión anterior; el Neovim habitual nunca se modificó.' }
-   Check-Integrity (Join-Path $versions $p.anterior)
-   Require-Verified (Join-Path $versions $p.anterior)
-   Write-Index @{activo=$p.anterior;anterior=$p.activo}
-  }
+function Web-Options([string]$Url,[int]$Timeout) {
+ $opts=@{Uri=$Url;UseBasicParsing=$true;TimeoutSec=$Timeout}
+ if ($Proxy) {
+  $opts.Proxy=$Proxy
+  if ($ProxyCredencialesWindows) {$opts.ProxyUseDefaultCredentials=$true}
  }
-} finally { $f.Dispose() }
+ return $opts
+}
+function Use-Proxy {
+ if ($Proxy) {
+  $env:HTTPS_PROXY=$Proxy.AbsoluteUri
+  $env:HTTP_PROXY=$Proxy.AbsoluteUri
+  $env:ALL_PROXY=$Proxy.AbsoluteUri
+  $env:NO_PROXY=$null
+ }
+}
+function Test-Proxy {
+ # Evitar descargas parciales y separar el motor .NET de curl.
+ $curl=Join-Path ([Environment]::GetFolderPath('System')) 'curl.exe'
+ foreach ($url in @('https://github.com/neovim/neovim','https://codeload.github.com/folke/lazy.nvim/zip/306a05526ada86a7b30af95c5cc81ffba93fef97',
+                     'https://nodejs.org/dist/index.json')) {
+  $opts=Web-Options $url 20
+  $opts.Method='Head'
+  try { $null=Invoke-WebRequest @opts }
+  catch { throw "No se alcanzó $url mediante PowerShell. Revisa proxy o confianza TLS de Windows." }
+  Write-Host "HTTPS PowerShell OK: $(([uri]$url).Host)"
+ }
+ foreach ($url in @('https://pypi.org/simple/pip/','https://registry.npmjs.org/prettier','https://gitlab.com/')) {
+  & $curl -q -fsSLI --max-time 20 --output NUL $url 2>$null
+  if ($LASTEXITCODE -ne 0) { throw "curl no alcanzó $url (código $LASTEXITCODE). Revisa HTTPS_PROXY y la CA sin desactivar TLS." }
+  Write-Host "HTTPS curl OK: $(([uri]$url).Host)"
+ }
+ Write-Host 'Preflight de conectividad, no acredita permisos de todos los archivos ni uso real de pip/npm.'
+}
+function Verify-Stage([string]$Folder) {
+ Check-Integrity $Folder
+ Set-Profile $Folder
+ $env:NEOVIM_R2_PRUEBA=Join-Path $PSScriptRoot 'pruebas\smoke.lua'
+ Invoke-Tool (Join-Path $Folder 'nvim-win64\bin\nvim.exe') @('--headless','-i','NONE','+lua dofile(vim.env.NEOVIM_R2_PRUEBA)','+qa!')
+ & (Join-Path $PSScriptRoot 'pruebas\Integracion.ps1') -Perfil $Folder
+ Check-Integrity $Folder
+ $stamp=Join-Path $Folder 'verificada.sha256'
+ if (Test-Path -LiteralPath $stamp) { Assert-Acl $stamp }
+ [IO.File]::WriteAllText($stamp,(Get-FileHash -LiteralPath (Join-Path $Folder 'MANIFIESTO.sha256') -Algorithm SHA256).Hash)
+}
+function Activate-Stage([string]$Folder,[string]$Name,[switch]$AlreadyChecked) {
+ if (-not $AlreadyChecked) { Check-Integrity $Folder }
+ Require-Verified $Folder
+ $p=Read-Index
+ if ($p.activo -ne $Name) { Write-Index @{activo=$Name;anterior=$p.activo} }
+ Write-Host "Versión activa en el lanzador privado: $Name"
+}
+if ($Proxy -and ($Proxy.UserInfo -or $Proxy.Scheme -notin @('http','https') -or
+    $Proxy.AbsolutePath -ne '/' -or $Proxy.Query -or $Proxy.Fragment)) { throw 'Usa un proxy HTTP(S) sin ruta ni credenciales.' }
+if ($ProxyCredencialesWindows -and -not $Proxy) { throw 'Indica el proxy autorizado.' }
+$managedEnv='^(HTTP_PROXY$|HTTPS_PROXY$|ALL_PROXY$|NO_PROXY$|NPM_CONFIG_|NODE_OPTIONS$|NODE_PATH$|PIP_|PYTHON|NVIM_APPNAME$|NVIM$|NEOVIM_R2_|VIM$|VIMRUNTIME$|VIMINIT$|EXINIT$|LUA_PATH$|LUA_CPATH$|XDG_(CONFIG|DATA|STATE|CACHE)_HOME$)'
+$previous=@{}
+Get-ChildItem Env: | Where-Object Name -Match $managedEnv | ForEach-Object {$previous[$_.Name]=$_.Value}
+try {
+ Use-Proxy
+ if ($Accion -eq 'Diagnosticar') { Test-Proxy; return }
+ if ($Accion -in @('Preparar','Instalar')) { Test-Proxy }
+ Private-Root
+ [void][IO.Directory]::CreateDirectory($versions)
+ Assert-Acl $versions
+ $folder=Join-Path $versions $Version
+ if ($Accion -eq 'Abrir') {
+  $p=Read-Index
+  if (-not $p.activo) { throw 'No hay revisión activada.' }
+  $folder=Join-Path $versions $p.activo
+  Assert-Release $folder
+  Require-Verified $folder
+  Set-Profile $folder
+  & (Join-Path $folder 'nvim-win64\bin\nvim.exe') @ArgumentosEditor
+  exit $LASTEXITCODE
+ }
+ $lock=Join-Path $root 'gestion.lock'
+ if (Test-Path -LiteralPath $lock) { Assert-Acl $lock }
+ $f=[IO.File]::Open($lock,'OpenOrCreate','ReadWrite','None')
+ try {
+  switch ($Accion) {
+   'Instalar' {
+    Stage $folder
+    Verify-Stage $folder
+    Activate-Stage $folder $Version -AlreadyChecked
+   }
+   'Preparar' { Stage $folder }
+   'Verificar' { Verify-Stage $folder }
+   'Activar' { Activate-Stage $folder $Version }
+   'Revertir' {
+    $p=Read-Index
+    if (-not $p.activo -and -not $p.anterior) { throw 'Nunca se ha activado una versión.' }
+    if ($p.anterior) {
+     Activate-Stage (Join-Path $versions $p.anterior) $p.anterior
+    } else {
+     Write-Index @{activo='';anterior=$p.activo}
+     Write-Host 'Lanzador desactivado; se conserva la versión y no se modifica Neovim habitual.'
+    }
+   }
+  }
+ } finally { $f.Dispose() }
+} finally {
+ Get-ChildItem Env: | Where-Object Name -Match $managedEnv | ForEach-Object {
+  if (-not $previous.ContainsKey($_.Name)) { [Environment]::SetEnvironmentVariable($_.Name,$null,'Process') }
+ }
+ foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
+}
