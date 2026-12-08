@@ -1,0 +1,58 @@
+Dependencias de pruebas comprobadas.
+test_archivo_valido_pero_fuente_no_conciliada (__main__.GrammarGuard.test_archivo_valido_pero_fuente_no_conciliada) ... ok
+test_hash_inexacto_rechaza_antes_de_extraer (__main__.GrammarGuard.test_hash_inexacto_rechaza_antes_de_extraer) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.024s
+
+OK
+Dependencias de pruebas comprobadas.
+PASS Lua, tema y opciones
+Confianza registrada para <temporal-r2>/ensayo-desde-zip/base/fixture. Vuelve a abrir el archivo para activar LSP.
+PASS Proyecto no confiado: LSP y ejecución bloqueados; autorización explícita
+PASS C clangd: definición, documentación, completado, Treesitter y gitsigns
+1 change; before #1  0 seconds ago
+PASS Python pylsp: semántica, diagnóstico real, formato y EditorConfig
+PASS ts_ls: inicialización
+PASS bashls: inicialización
+PASS jsonls: inicialización
+PASS yamlls: inicialización
+PASS html: inicialización
+PASS css: inicialización
+PASS taplo: inicialización
+PASS markdown: inicialización
+PASS lua_ls: inicialización
+PASS cmake: inicialización
+PASS Treesitter: gramáticas C++, SQL, Docker, Make1 line less; before #1  0 seconds ago
+PASS Markdown: limpieza manual, no automáticaPASS Telescope archivos, búsqueda de contenido, sesiones y árbol de trabajo
+PASS DAP Python: parada, pila, variables y paso sobre líneaPASS DAP GDB: parada y paso sobre línea en ELF CPytest en <temporal-r2>/ensayo-desde-zip/base/fixture
+PASS Pytest: ejecución y quickfix
+PASS Archivo grande: no Treesitter ni LSPPASS interfaz real en pseudo-terminal, tema, salida normal (sin --headless)
+PASS NEO-001: dos instancias escriben autorizaciones distintas sin perder ninguna
+PASS NEO-001: enlaces internos y alias equivalentes; rechaza externos aunque B esté autorizado
+PASS NEO-001: raíz sustituida por otro inode no recibe autorización heredada
+PASS NEO-001: bloquea comandos y Git en un proyecto anidado sin autorizar
+PASS NEO-001/003: niega Makefile enlace externo, aun en B autorizado
+Make en <temporal-r2>/ensayo-desde-zip/seguridad/fixture/a
+1 change; before #1  0 seconds ago
+PASS NEO-003: compilación, lint y formateo no dependen del cwd BPASS NEO-003: picker real pinzado a A y no descubre proyectos anidadosPytest en <temporal-r2>/ensayo-desde-zip/seguridad/fixture/a
+PASS NEO-003: terminal integrada y Pytest lanzan en la raíz del buffer, no en cwd globalPASS NEO-003: DAP real usa la raíz A y rechaza cwd o programa de otro proyectoConfianza registrada para <temporal-r2>/ensayo-desde-zip/seguridad/fixture/a-linked. Vuelve a abrir el archivo para activar LSP.
+PASS NEO-003: dos proyectos + dos worktrees LSP, sin herencia de registroPASS NEO-002: diff en memoria, etapa del índice e indicadores Git sin ejecutar canariosPASS NEO-001/003: revocación desde otra instancia desasocia LSP/Git y deja B y worktree intactosPASS No se configura un proyecto no autorizado
+Confianza registrada para <temporal-r2>/ensayo-desde-zip/extra/proyecto uno. Vuelve a abrir el archivo para activar LSP.
+Confianza registrada para <temporal-r2>/ensayo-desde-zip/extra/proyecto dos. Vuelve a abrir el archivo para activar LSP.
+CMake/CTest configure · <temporal-r2>/ensayo-desde-zip/extra/proyecto uno · salida 0 · :copen
+CMake/CTest configure · <temporal-r2>/ensayo-desde-zip/extra/proyecto dos · salida 0 · :copenCMake/CTest build · <temporal-r2>/ensayo-desde-zip/extra/proyecto uno · salida 0 · :copen
+CMake/CTest test · <temporal-r2>/ensayo-desde-zip/extra/proyecto uno · salida 0 · :copenCMake/CTest build · <temporal-r2>/ensayo-desde-zip/extra/proyecto dos · salida 0 · :copen
+CMake/CTest test · <temporal-r2>/ensayo-desde-zip/extra/proyecto dos · salida 0 · :copen
+PASS CMake configure, build y CTest reales con cwd distinto en dos raícesPASS Caché de la otra raíz y enlace a build externo no admitidos
+PASS SQL formateado con sqlparse no ejecuta sentencias ni cambia el disco
+Zsh: sintaxis correcta
+PASS Zsh comprueba sintaxis positiva y negativa sin ejecutar el script
+PASS StyLua formatea el buffer Lua sin guardar
+source_file › label_instruction › label_pair › unquoted_string
+PASS Dockerfile: árbol sintáctico, navegación estructural y catálogo de fragmentosConfianza revocada para <temporal-r2>/ensayo-desde-zip/extra/proyecto uno
+PASS Revocar confianza impide CTest
+...poral/neovim-r2/perfil-nuevo/config/nvim/lua/dev/lsp.lua:32: Ruta o proyecto sin autorización válida: <temporal-r2>/ensayo-desde-zip/extra/proyecto unoDependencias de wayland comprobadas.
+Dependencias de wayland comprobadas.
+PASS portapapeles: proveedor Neovim y wl-paste nativos en un Sway virtual aislado
+checkhealth:  11% checking vim.deprecatedcheckhealth:  22% checking vim.healthcheckhealth:  33% checking vim.lspcheckhealth:  44% checking vim.packcheckhealth:  55% checking vim.providercheckhealth:  66% checking vim.treesittercheckhealth:  77% checking lazycheckhealth:  88% checking nvim-treesittercheckhealth: 100% checking nvim.zipcheckhealth: checks donePruebas del paquete finalizadas. checkhealth: <temporal-r2>/ensayo-desde-zip/checkhealth.txt

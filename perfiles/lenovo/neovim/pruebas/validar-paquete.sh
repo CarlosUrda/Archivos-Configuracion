@@ -19,11 +19,13 @@ exec "${NVIM_BIN:-nvim}" "$@"
 EOF
 chmod 700 "$launch"
 bash "$here/bin/preflight.sh" pruebas
+bash "$here/pruebas/git-entorno.sh"
 python3 -B "$here/pruebas/test-lock-gramaticas.py"
 bash "$here/pruebas/preparar-fixture.sh" "$work/base"
 (cd "$work/base"; "$launch" --headless -i NONE '+lua dofile("verify.lua")')
 python3 -B "$here/pruebas/normal_pty.py" "$launch"
 bash "$here/pruebas/neo001-a-003/run.sh" "$launch" "$work/seguridad"
+bash "$here/pruebas/pytest-config/run.sh" "$profile" "$work/pytest-config"
 bash "$here/pruebas/preparar-extra.sh" "$work/extra"
 NEO005_FIXTURES="$work/extra" "$launch" --headless -i NONE "+lua dofile([[$here/pruebas/neo005.lua]])"
 if bash "$here/bin/preflight.sh" wayland; then

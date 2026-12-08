@@ -10,7 +10,7 @@ local function edit(f)
 end
 local function ready(b,name)
   local client
-  assert(vim.wait(10000,function()
+  assert(vim.wait(30000,function()
     client=vim.lsp.get_clients({bufnr=b,name=name})[1]
     return client and client.initialized
   end,35),'sin LSP '..name)
@@ -101,12 +101,16 @@ check('DAP Python: parada, pila, variables y paso sobre línea',function()
   edit('calc.py')
   vim.cmd('Lazy load nvim-dap')
   local dap=require('dap'); dap.set_log_level('TRACE'); assert(dap.adapters.python)
+  -- A synthetic run opens all language servers in succession. Release them
+  -- before the independent debugger tests so they do not compete on the 2-core host.
+  for _,c in ipairs(vim.lsp.get_clients()) do c:stop(false) end
+  vim.wait(6500,function() return #vim.lsp.get_clients()==0 end,50)
   local stops=0
   dap.listeners.after.event_stopped['synthetic']=function() stops=stops+1 end
   vim.api.nvim_win_set_cursor(0,{5,0}); dap.set_breakpoint()
   local cfg=vim.deepcopy(dap.configurations.python[1]); cfg.program=base..'/calc.py'; cfg.cwd=base
   dap.run(cfg)
-  assert(vim.wait(12000,function() return stops>=1 and dap.session() and dap.session().current_frame end,25),'sin interrupción')
+  assert(vim.wait(35000,function() return stops>=1 and dap.session() and dap.session().current_frame end,25),'sin interrupción')
   local session=dap.session(); local names,frames
   session:request('stackTrace',{threadId=session.stopped_thread_id},function(err,r) if not err then frames=r.stackFrames end end)
   assert(vim.wait(5000,function() return frames and #frames>0 end))

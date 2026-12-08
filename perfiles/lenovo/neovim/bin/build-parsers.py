@@ -44,7 +44,7 @@ def process(pair, output=None):
     with tempfile.TemporaryDirectory(prefix='nvim-parser-') as name:
         wd=Path(name)
         archive=wd/'src.tar.gz'
-        run(['curl','-fsSL','--retry','2','--max-time','90',
+        run(['curl','-q','-fsSL','--retry','2','--max-time','90',
              get_url(s['url'],s['revision']),'-o',str(archive)],wd)
         actual_archive=digest(archive)
         if output is not None and actual_archive!=s.get('archive_sha256'):

@@ -1,12 +1,15 @@
 #!/bin/bash
 set -euo pipefail
+d=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+source "$d/../../bin/git-perfil.sh"
+sanear_entorno_aprovisionamiento
 [[ $# == 1 && "$1" == /* && ! -e "$1" ]]
 r=$1
 mkdir -p "$r"/{a,b,control}
-g() { git -C "$1" "${@:2}"; }
+g() { git_perfil -C "$1" "${@:2}"; }
 for p in a b; do
   p="$r/$p"
-  g "$p" init -q
+  g "$p" init --object-format=sha1 --template= -q
   printf 'print(1)\n' >"$p/code.py"
   printf 'x=  2\n' >"$p/format.py"
   printf 'print(undefined)\n' >"$p/lint.py"

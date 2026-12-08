@@ -45,3 +45,18 @@ bash pruebas/validar-paquete.sh "$perfil" "$ensayo"
 El binario activo del Lenovo sigue siendo el existente. Para ensayar el candidato estable v0.12.7 por separado, descarga el archivo y comprueba la huella de `locks/neovim-stable.lock`, extráelo en un directorio nuevo y define `NVIM_BIN` con la ruta absoluta de su ejecutable. Ejecuta las pruebas con un estado de perfil nuevo; no copies el directorio de confianza entre ensayos. Para este Lenovo, el binario instalado, su Build ID, el paquete Ubuntu/PPA y el runtime se identifican en `informes/PROCEDENCIA-BINARIO.txt`. No se incluyeron binarios ni entornos virtuales en el ZIP.
 
 Las 23 gramáticas tienen SHA-256 tanto del archivo de fuente fijado como de los 155 archivos individuales bajo `src/`. Ambos se comprueban antes de compilar. El lock no se actualiza al preparar el perfil. Una diferencia de hash o una dependencia no disponible detiene la instalación; no se instala automáticamente una versión alternativa. Solo se fijan Python 3.12 y herramientas Linux x86_64; otros sistemas necesitan locks revisados y otro ensayo. El venv no se activa en el shell: la configuración invoca su intérprete con módulos, y los wrappers utilizan rutas relativas al perfil.
+
+## Subsanación de auditoría de la PR #3
+
+La carpeta padre del perfil debe existir; el instalador crea el último directorio de forma exclusiva y no adopta destinos previos. Cada repositorio de plugin solo se inicia cuando su directorio físico pertenece al perfil. Se comprueban la raíz, el Git dir y el common dir antes de añadir el remoto, y el origen y la revisión fijada no se toman del entorno heredado. El Git del instalador es el ejecutable del sistema, con configuración desactivada, entorno de lista positiva y HTTPS para los plugins públicos. Si la red exige configuración Git adicional, no se incorporan los ajustes implícitamente: usar una red compatible o revisar expresamente el procedimiento. La instalación no es un sandbox de sistema ni protege contra un proceso local con los mismos permisos que sustituya archivos mientras se ejecuta.
+
+El comando `:TestProject` no permite que Pytest busque su configuración por encima de la raíz. Determina el fichero inmediato según Pytest o usa `/dev/null` si no existe uno válido. Los enlaces a configuraciones/conftest no se admiten. Se eliminan variables heredadas Python/Pytest y no se descubren plugins automáticamente; el proyecto ya autorizado puede solicitar uno de forma expresa en su propio fichero o conftest. Eso no aísla el código de pruebas autorizado del sistema. Si el Pytest de un entorno virtual del proyecto no admite estos controles, se informa el error sin relanzar en un modo menos restringido.
+
+Regresiones dirigidas (sin instalar ni descargar dependencias; los directorios de prueba son nuevos):
+
+```sh
+bash pruebas/git-entorno.sh
+bash pruebas/pytest-config/run.sh "$perfil" "$HOME/Agentes/Dot/temporal/pytest-config-auditoria"
+```
+
+Para la segunda prueba se reutiliza el perfil aislado con la versión bloqueada de Pytest. Ambas regresiones forman parte también de `pruebas/validar-paquete.sh`.

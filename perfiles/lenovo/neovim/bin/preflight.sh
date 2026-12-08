@@ -17,6 +17,7 @@ if [[ "$mode" != wayland ]]; then
   python3 -c 'import sys,venv,ensurepip; assert sys.version_info[:2]==(3,12), "Los locks Python requieren Python 3.12"'
 fi
 if [[ "$mode" == instalacion ]]; then
+  [[ -x /usr/bin/git && -x /usr/bin/env ]] || { echo "Falta Git del sistema en /usr/bin/git." >&2; exit 2; }
   node -e 'if (+process.versions.node.split(".")[0] !== 24) process.exit(1)'
 elif [[ "$mode" == pruebas ]]; then
   gdb -q -nx -batch -ex 'python import sys; assert sys.version_info.major == 3'
