@@ -7,6 +7,9 @@ Archivos de Configuración de distintas herramientas usadas: Vim, Git, Bash, etc
 - [Plantilla local de Git](gitconfig.local.example): identidad, firma y opciones de cada equipo, sin secretos.
 - [Guía de Vim y Neovim](GUIA-VIM.md): manual organizado y ampliado.
 - [Chuleta de vi original](chuleta-vi.txt): referencia histórica conservada.
+- [Perfil de escritorio Lenovo: Sway y Waybar](perfiles/lenovo/README.md): configuración documentada y separada de los archivos históricos.
+
+Repositorio público de herramientas y entornos de desarrollo: las configuraciones compartidas deben ser genéricas y no incluir información privada ni credenciales. Los perfiles se adaptan y prueban antes de instalarse. El archivo histórico `sway/config` conserva órdenes de terminación de procesos que requieren revisión; utilizar el perfil documentado como referencia actual.
 
 La configuración Git común no debe instalarse sin contrastar primero los ajustes locales. Las indicaciones de plugins que siguen son históricas; no se han revalidado en esta revisión.
 

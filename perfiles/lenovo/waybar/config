@@ -1,0 +1,148 @@
+{
+  "layer": "top",
+  "exclusive": true,
+  "position": "bottom",
+  "style": "./style.css",
+  "modules-left": [
+    "image#launch_menu",
+    "image#firefox",
+    "image#brave",
+    "image#terminal",
+    "image#archivos",
+    "image#tuta",
+    "image#calibre",
+    "image#telegram",
+    "image#chatgpt_wayland"
+  ],
+  "modules-center": [
+    "wlr/taskbar"
+  ],
+  "modules-right": [
+    "pulseaudio",
+    "network",
+    "battery",
+    "cpu",
+    "memory",
+    "clock",
+    "tray",
+    "image#captura",
+    "custom/lanzador_suspender"
+  ],
+  "image#chatgpt_wayland": {
+    "exec": "~/.config/waybar/scripts/lanzador-chatgpt-wayland.sh",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "/usr/bin/chatgpt --ozone-platform=wayland"
+  },
+  "image#launch_menu": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh launch_menu",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "wofi --show drun"
+  },
+  "custom/sep": {
+    "format": " | ",
+    "tooltip": false
+  },
+  "image#firefox": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh firefox",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "MOZ_ENABLE_WAYLAND=1 firefox"
+  },
+  "image#brave": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh brave",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "/usr/bin/brave-browser-stable --ozone-platform=wayland --use-gl=angle --use-angle=gl --enable-features=AcceleratedVideoDecodeLinuxGL"
+  },
+  "image#terminal": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh terminal",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "foot"
+  },
+  "image#archivos": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh archivos",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "caja"
+  },
+  "image#telegram": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh telegram",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "~/Programas/Telegram/Telegram"
+  },
+  "image#calibre": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh calibre",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "calibre"
+  },
+  "image#tuta": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh tuta",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "~/Programas/tutanota-desktop-linux.AppImage"
+  },
+  "image#captura": {
+    "exec": "~/.config/waybar/scripts/icono-aplicacion.sh captura",
+    "size": 20,
+    "tooltip": true,
+    "on-click": "grimshot --wait 1 copy area"
+  },
+  "custom/lanzador_suspender": {
+    "exec": "~/.config/waybar/scripts/lanzador-suspender.sh",
+    "return-type": "json",
+    "interval": 0,
+    "tooltip": true,
+    "format": "{}",
+    "on-click": "pkill -x swaynag; swaynag -t warning -m '¿Deseas suspender el equipo?' -B 'Sí, suspender' 'pkill -x swaynag; systemctl suspend'",
+    "on-click-right": "pkill -x swaynag; swaynag -t warning -m '¿Deseas apagar el equipo?' -B 'Sí, apagar' 'pkill -x swaynag; systemctl poweroff'"
+  },
+  "wlr/taskbar": {
+    "format": "{icon}",
+    "on-click": "activate",
+    "on-click-middle": "close",
+    "icon-size": 16
+  },
+  "pulseaudio": {
+    "format": "{volume}%",
+    "format-muted": "Silencio",
+    "scroll-step": 5,
+    "on-click": "pavucontrol"
+  },
+  "network": {
+    "format-wifi": " {essid} {signalStrength}%",
+    "format-ethernet": "Eth {ifname}",
+    "format-disconnected": "Sin red"
+  },
+  "cpu": {
+    "format": "{usage}%",
+    "interval": 2,
+    "tooltip": true
+  },
+  "memory": {
+    "format": "  {percentage}%",
+    "interval": 2,
+    "tooltip-format": "Memoria: {used} / {total}"
+  },
+  "battery": {
+    "format": " {capacity}%",
+    "format-charging": "⚡️ {capacity}%",
+    "states": {
+      "good": 80,
+      "warning": 30,
+      "critical": 15
+    }
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%d/%m/%Y}"
+  },
+  "tray": {
+    "icon-size": 18,
+    "spacing": 6
+  }
+}
