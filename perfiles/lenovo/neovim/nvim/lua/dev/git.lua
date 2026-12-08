@@ -3,15 +3,32 @@
 local M = {}
 local trust=require('dev.trust')
 local uv=vim.uv
+local platform=require('dev.platform')
 local git='/usr/bin/git'
-local safe={git,'--no-pager','--no-optional-locks','--literal-pathspecs',
-  '-c','core.fsmonitor=false','-c','core.hooksPath=/dev/null','-c','core.attributesFile=/dev/null',
+local empty='/dev/null'
+local hooks=empty
+if platform.windows then
+  local data=platform.absolute(vim.fn.stdpath('data'))
+  git=data..'/tools/git/cmd/git.exe'
+  if platform.real(git)~=git then git=nil end
+  empty=data..'/tools/empty-git-config'
+  hooks=data..'/tools/no-hooks'
+end
+local function ready()
+  if not platform.windows then return true end
+  local stat=vim.uv.fs_lstat(empty)
+  local dir=platform.real(hooks)==hooks and vim.uv.fs_scandir(hooks)
+  return git and platform.real(git)==git and platform.real(empty)==empty and stat and stat.size==0
+    and stat.type=='file' and dir and vim.uv.fs_scandir_next(dir)==nil
+end
+local safe={git or '','--no-pager','--no-optional-locks','--literal-pathspecs',
+  '-c','core.fsmonitor=false','-c','core.hooksPath='..hooks,'-c','core.attributesFile='..empty,
   '-c','gc.auto=0','-c','maintenance.auto=false','-c','protocol.allow=never'}
 local function env()
   local e=vim.fn.environ()
-  for k in pairs(e) do if vim.startswith(k,'GIT_') then e[k]=nil end end
+  for k in pairs(e) do if vim.startswith(platform.windows and k:upper() or k,'GIT_') then e[k]=nil end end
   e.GIT_CONFIG_NOSYSTEM='1'
-  e.GIT_CONFIG_GLOBAL='/dev/null'
+  e.GIT_CONFIG_GLOBAL=empty
   e.GIT_NO_LAZY_FETCH='1'
   e.GIT_ALLOW_PROTOCOL=''
   e.GIT_OPTIONAL_LOCKS='0'
@@ -19,11 +36,15 @@ local function env()
   e.GIT_ATTR_NOSYSTEM='1'
   return e
 end
+local function git_real(p)
+  if platform.windows then return platform.real(platform.absolute(p)) end
+  return uv.fs_realpath(p)
+end
 local function boundary(ctx)
   if not ctx.git then return end
   local dot=ctx.root..'/.git'
   local s=uv.fs_lstat(dot)
-  if not s then return end
+  if not s or platform.windows and platform.real(dot)~=dot then return end
   if s.type=='directory' then return dot end
   if s.type~='file' or s.size>4096 then return end
   local function line(name)
@@ -35,17 +56,18 @@ local function boundary(ctx)
   end
   local gitdir=(line(dot) or ''):match('^gitdir: (.+)$')
   if not gitdir then return end
-  if not vim.startswith(gitdir,'/') then gitdir=ctx.root..'/'..gitdir end
-  gitdir=uv.fs_realpath(gitdir)
+  if not platform.is_absolute(gitdir) then gitdir=ctx.root..'/'..gitdir end
+  gitdir=git_real(gitdir)
   if not gitdir or not vim.fs.dirname(gitdir):match('/%.git/worktrees$') then return end
   local backlink=line(gitdir..'/gitdir')
-  if backlink and uv.fs_realpath(backlink)==dot then return gitdir end
+  if backlink and git_real(backlink)==dot then return gitdir end
 end
 local function rel(ctx,path)
   if path==ctx.root then return end
   return vim.startswith(path,ctx.root..'/') and path:sub(#ctx.root+2) or nil
 end
 local function spawn(ctx,args,options,cb)
+  assert(ready(),'Configuración Git privada no disponible')
   local base=vim.deepcopy(safe)
   vim.list_extend(base,{'-C',ctx.root,'--git-dir',assert(boundary(ctx)),'--work-tree',ctx.root})
   vim.list_extend(base,args)
@@ -82,9 +104,10 @@ local function gs_safe(argv,opts,cb)
     vim.schedule(function() gs_safe(argv,opts,cb) end)
     return
   end
+  if not ready() then return reject(cb,'configuración Git privada no disponible') end
   if argv[1]~='git' then return reject(cb,'ejecutable desconocido') end
   if #argv==2 and argv[2]=='--version' then
-    return vim.system({git,'--version'},{cwd='/',env=env(),clear_env=true,text=true},cb)
+    return vim.system({git,'--version'},{cwd=platform.windows and vim.fs.dirname(git) or '/',env=env(),clear_env=true,text=true},cb)
   end
   opts=opts or {}
   local ctx=opts.cwd and trust.check_path(opts.cwd)
@@ -98,9 +121,9 @@ local function gs_safe(argv,opts,cb)
       i=i+1
     elseif a=='-c' and (b=='gc.auto=0' or b=='core.quotepath=off') then
       i=i+2
-    elseif a=='--git-dir' and b and uv.fs_realpath(b)==gd then
+    elseif a=='--git-dir' and b and git_real(b)==gd then
       i=i+2
-    elseif a=='--work-tree' and b and uv.fs_realpath(b)==ctx.root then
+    elseif a=='--work-tree' and b and git_real(b)==ctx.root then
       i=i+2
     else break end
   end

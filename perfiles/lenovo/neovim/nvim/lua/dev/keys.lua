@@ -1,3 +1,4 @@
+local platform=require('dev.platform')
 local function keys(mode, list)
   for lhs, rhs in pairs(list) do vim.keymap.set(mode, lhs, rhs[1], {desc=rhs[2]}) end
 end
@@ -23,19 +24,22 @@ local function search_options(files)
     end
     if files then
       local cmd={'rg','--files','--color','never','--no-config'}
+      if platform.windows then cmd=assert(require('dev.tools').resolve(cmd),'Falta rg.exe del perfil') end
       vim.list_extend(cmd,globs)
       return {cwd=ctx.root,find_command=cmd}
     end
     local cmd={'rg','--color=never','--no-heading','--with-filename',
       '--line-number','--column','--smart-case','--no-config'}
-    vim.list_extend(cmd,globs)
+    if platform.windows then cmd=assert(require('dev.tools').resolve(cmd),'Falta rg.exe del perfil') end
+      vim.list_extend(cmd,globs)
     return {cwd=ctx.root,vimgrep_arguments=cmd}
   end
 end
 local function terminal()
   local root=require('dev.trust').require(0)
   vim.cmd('botright 12new')
-  vim.fn.jobstart({vim.o.shell},{term=true,cwd=root})
+  local shell=platform.windows and assert(platform.shell()~='' and platform.shell(),'Falta PowerShell del sistema') or vim.o.shell
+  vim.fn.jobstart(platform.windows and {shell,'-NoLogo','-NoProfile'} or {shell},{term=true,cwd=root})
   vim.cmd.startinsert()
 end
 keys('n', {
@@ -61,7 +65,7 @@ keys('n', {
   ['<leader>gl']={function() require('dev.projects').git('log') end,'Historial Git'},
   ['<leader>gd']={function() require('dev.projects').git('diff') end,'Diferencias del archivo frente al índice'},
   ['<leader>gm']={':MergeOpen ','Comparar BASE, OURS y THEIRS de un conflicto'},
-  ['<leader>tt']={terminal,'Terminal Zsh'},
+  ['<leader>tt']={terminal,platform.windows and 'Terminal PowerShell' or 'Terminal Zsh'},
   ['<leader>tm']={'<cmd>MakeProject<cr>','Compilar con make'},
   ['<leader>tu']={'<cmd>TestProject<cr>','Pruebas del proyecto (Python)'},
   ['<leader>cw']={'<cmd>TrimWhitespace<cr>','Quitar espacios finales'},

@@ -37,14 +37,14 @@ def run(argv, cwd):
     subprocess.run(argv,cwd=cwd,check=True)
 
 
-def process(pair, output=None):
+def process(pair, output=None, windows_compiler=None, curl="curl"):
     lang,s=pair
     if not re.fullmatch(r'[a-z0-9_]+',lang):
         raise ValueError('nombre de gramática inválido')
     with tempfile.TemporaryDirectory(prefix='nvim-parser-') as name:
         wd=Path(name)
         archive=wd/'src.tar.gz'
-        run(['curl','-q','-fsSL','--retry','2','--max-time','90',
+        run([curl,'-q','-fsSL','--retry','2','--max-time','90',
              get_url(s['url'],s['revision']),'-o',str(archive)],wd)
         actual_archive=digest(archive)
         if output is not None and actual_archive!=s.get('archive_sha256'):
@@ -58,7 +58,7 @@ def process(pair, output=None):
             package.extractall(wd,filter='data')
         src=root/relative(s.get('location',''))
         sources=src/'src'
-        hashes={str(f.relative_to(src)):digest(f) for f in sorted(sources.rglob('*')) if f.is_file() and not f.is_symlink()}
+        hashes={f.relative_to(src).as_posix():digest(f) for f in sorted(sources.rglob('*')) if f.is_file() and not f.is_symlink()}
         if not hashes or not set(s['files']) <= set(hashes):
             raise ValueError(f'{lang}: fuentes de compilación ausentes')
         if output is None:
@@ -69,13 +69,24 @@ def process(pair, output=None):
         for i,file in enumerate(s['files']):
             obj=wd/f'{i}.o'
             objs.append(str(obj))
-            run(['c++' if file.endswith(('.cc','.cpp')) else 'cc','-O2','-fPIC','-Isrc','-c',str(relative(file)),'-o',str(obj)],src)
-        run(['c++','-shared',*objs,'-o',str(wd/'out.so')],src)
+            if windows_compiler:
+                argv = [windows_compiler]
+                if file.endswith(('.cc','.cpp')):
+                    argv += ['--driver-mode=g++']
+                run([*argv,'--target=x86_64-w64-windows-gnu','-O2','-Isrc','-c',str(relative(file)),'-o',str(obj)],src)
+            else:
+                run(['c++' if file.endswith(('.cc','.cpp')) else 'cc','-O2','-fPIC','-Isrc','-c',str(relative(file)),'-o',str(obj)],src)
+        out = wd/('out.dll' if windows_compiler else 'out.so')
+        if windows_compiler:
+            run([windows_compiler,'--driver-mode=g++','--target=x86_64-w64-windows-gnu','-shared','-static',
+                '-Wl,--export-all-symbols',*objs,'-o',str(out)],src)
+        else:
+            run(['c++','-shared',*objs,'-o',str(out)],src)
         # Unique staging file in the destination filesystem.
         with tempfile.NamedTemporaryFile(dir=output,prefix=f'.{lang}-',delete=False) as tmp:
-            tmp.write((wd/'out.so').read_bytes())
+            tmp.write(out.read_bytes())
             staged=Path(tmp.name)
-        staged.replace(output/(lang+'.so'))
+        staged.replace(output/(lang+('.dll' if windows_compiler else '.so')))
         return lang, s
 
 
@@ -85,14 +96,20 @@ def main():
     parser.add_argument('destination',type=Path)
     parser.add_argument('--actualizar-huellas',action='store_true',
                         help='Genera un lock nuevo deliberadamente; nunca compila ni sustituye el pin de origen')
+    parser.add_argument('--windows-compiler',type=Path,help='Clang LLVM-MinGW explícito, destino x64 PE/COFF')
+    parser.add_argument('--curl',type=Path,help='curl explícito para el aprovisionamiento Windows')
     a=parser.parse_args()
+    for path in (a.windows_compiler, a.curl):
+        if path is not None and (not path.is_absolute() or not path.is_file()):
+            parser.error('las herramientas explícitas deben ser ficheros absolutos')
+
     pins=json.loads(a.lock.read_text())
     output=None if a.actualizar_huellas else a.destination.resolve()
     if output is not None:
         output.mkdir(parents=True,exist_ok=True)
     hashed={}
     with ThreadPoolExecutor(max_workers=2) as pool:
-        for lang,row in pool.map(lambda x:process(x,output),sorted(pins.items())):
+        for lang,row in pool.map(lambda x:process(x,output,str(a.windows_compiler) if a.windows_compiler else None, str(a.curl) if a.curl else 'curl'),sorted(pins.items())):
             print(lang,flush=True)
             hashed[lang]=row
     if a.actualizar_huellas:

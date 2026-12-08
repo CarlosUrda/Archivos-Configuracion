@@ -7,7 +7,9 @@ local function trusted(buf, targets)
 end
 
 local function tool(name)
-  local exe = require('dev.tools').dir .. '/bin/' .. name
+  local t=require('dev.tools')
+  local exe=require('dev.platform').windows and assert(t.resolve({name}),'No instalada: '..name)[1]
+    or t.dir .. '/bin/' .. name
   if vim.fn.executable(exe) ~= 1 then error('No está disponible la herramienta fijada: ' .. name) end
   return exe
 end
@@ -74,6 +76,10 @@ local function launch_cmake(action)
     test = function() return { tool('ctest'), '--test-dir', build, '--output-on-failure', '--parallel', '1', '--no-tests=error' } end,
   }
   local argv = commands[action]()
+  if action=='configure' and require('dev.platform').windows then
+    argv[#argv+1]='-DCMAKE_C_COMPILER:FILEPATH='..tool('clang')
+    argv[#argv+1]='-DCMAKE_CXX_COMPILER:FILEPATH='..tool('clang++')
+  end
   if trusted(buf, { source, build, cache }) ~= root then error('Cambió la raíz antes del inicio') end
   busy[root] = true
   local ok, why = pcall(vim.system, argv, { cwd = root, text = true }, function(result)

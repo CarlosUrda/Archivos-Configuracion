@@ -1,0 +1,11 @@
+5669243a7157c3f22abf04f39fbc21640e63d1cc0e02e6ce7e3df8b0f3499ebf  ./Gestionar-R2.ps1
+5e3e762011de965236bec238c587cd7482ae8791cc98de11cadc1803cabbc1f5  ./README.md
+d52c558a8c21d008e3586122034049455ffdec4003796624a7d6dd7d9d470e5e  ./RESULTADOS.md
+ad8598a3ac89d0184b10825a922af61bc375eb6d51da268429da1d07b731d4d6  ./locks/assets.json
+0aac2babffbd9e10b3bc0cdd657ff309f9f0d2c17788710710c29f15a2ad3741  ./locks/parsers-wine.sha256
+b4ef28392fac5f91696d095f41e9b62c11f0697bb6b05afd1d76aff640efab3a  ./locks/plugins-archives.json
+6e1cc67df05a787919771ad6d3fb5f6b8f45f9c93551f3c14400e40d7e47ec73  ./locks/python-cp313-win_amd64.txt
+eaa49ecb1961899cae47d5e1fd623bab4adbafdf06821aebbe71335a73490329  ./pruebas/Integracion.ps1
+4114682e2d25b6d14ba4a31117fc1d2f3a80749b32ba8c5c20267864ee981c2c  ./pruebas/Medir.ps1
+409f95e44ccc21eefbba1a0d9211f83b81311f84324adb83c286ffa1c05eca2f  ./pruebas/integracion.lua
+a55c666f363ddcdd7aacd83a98cbf0970bdb818fa5688bf74e459379a2583e1e  ./pruebas/smoke.lua

@@ -1,0 +1,28 @@
+local ok,why=xpcall(function()
+  local p=require('dev.platform')
+  local trust=require('dev.trust')
+  local root=assert(p.absolute(vim.env.NEOVIM_R2_FIXTURE))
+  local a,b=root..'/proyecto A',root..'/proyecto B'
+  local function edit(path) vim.cmd.edit(vim.fn.fnameescape(path)) end
+  edit(a..'/test_base.py')
+  assert(trust.context().root==a)
+  assert(not trust.is_trusted())
+  assert(not pcall(vim.cmd.TestProject))
+  vim.cmd.DevTrustProject()
+  assert(trust.is_trusted() and not trust.check_path(b))
+  assert(not trust.path(a..'/ajeno/test_base.py'))
+  assert(not trust.check_path(a,{b..'/test_base.py'}))
+  vim.cmd.TestProject()
+  assert(vim.wait(10000,function()
+    return vim.fn.getqflist({title=1}).title=='Pytest · salida 0'
+  end),'Pytest del perfil no autorizado/cargó ancestros')
+  vim.cmd.cclose()
+  vim.cmd.DevUntrustProject(); assert(not trust.is_trusted() and not pcall(vim.cmd.TestProject))
+  vim.cmd.DevTrustProject()
+  edit(a..'/test.ps1'); vim.cmd.DevPsParse()
+  assert(vim.fn.getqflist({title=1}).title=='PowerShell Parser · salida 0')
+  edit(a..'/test.ahk'); vim.cmd.DevAhkValidate()
+  assert(vim.fn.getqflist({title=1}).title=='AutoHotkey /Validate · salida 0')
+  print('R2WIN INTEGRACION OK: autorización, revocación, junction, Pytest, PS1 y AHK')
+end,debug.traceback)
+if not ok then print(why); vim.cmd.cquit() end
