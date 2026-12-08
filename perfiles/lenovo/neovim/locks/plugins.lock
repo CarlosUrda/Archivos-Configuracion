@@ -1,0 +1,11 @@
+folke/lazy.nvim lazy.nvim 306a05526ada86a7b30af95c5cc81ffba93fef97
+folke/tokyonight.nvim tokyonight.nvim 5da1b76e64daf4c5d410f06bcb6b9cb640da7dfd
+lewis6991/gitsigns.nvim gitsigns.nvim 5813e4878748805f1518cee7abb50fd7205a3a48
+nvim-lualine/lualine.nvim lualine.nvim 47f91c416daef12db467145e16bed5bbfe00add8
+nvim-tree/nvim-web-devicons nvim-web-devicons 6788013bb9cb784e606ada44206b0e755e4323d7
+nvim-treesitter/nvim-treesitter nvim-treesitter 42fc28ba918343ebfd5565147a42a26580579482
+nvim-lua/plenary.nvim plenary.nvim 74b06c6c75e4eeb3108ec01852001636d85a932b
+nvim-telescope/telescope.nvim telescope.nvim 1e1bab730218eaf97fce743be3f56e51075928ac
+mfussenegger/nvim-dap nvim-dap cfa2d58f4537aca6ca83e2de1a0d9f1491121264
+windwp/nvim-autopairs nvim-autopairs 3172f40c16563db871a58f20d205c710ad782311
+folke/which-key.nvim which-key.nvim 3aab2147e74890957785941f0c1ad87d0a44c15a

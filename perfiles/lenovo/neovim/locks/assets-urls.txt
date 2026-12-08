@@ -1,0 +1,4 @@
+https://github.com/clangd/clangd/releases/download/23.1.0/clangd-linux-23.1.0.zip clangd-linux-23.1.0.zip
+https://github.com/LuaLS/lua-language-server/releases/download/3.19.2/lua-language-server-3.19.2-linux-x64.tar.gz lua-language-server-3.19.2-linux-x64.tar.gz
+https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz taplo-0.10.0-linux-x86_64.gz
+https://github.com/JohnnyMorganz/StyLua/releases/download/v2.5.2/stylua-linux-x86_64.zip	stylua-linux-x86_64.zip
