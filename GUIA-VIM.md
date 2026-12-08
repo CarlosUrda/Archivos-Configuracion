@@ -2,7 +2,7 @@
 
 Manual práctico y referencia de consulta para edición de texto y desarrollo de software en Linux. Reorganiza la chuleta original de este repositorio por conceptos y tareas; incorpora funciones adicionales y corrige algunas imprecisiones. La [chuleta original](chuleta-vi.txt) se conserva intacta como referencia histórica, incluidas sus notas sobre vi, nvi y variantes antiguas.
 
-La guía se centra en Vim moderno y en el núcleo de edición compartido con Neovim. No todas las opciones o interfaces son idénticas entre ambos. Los comandos de plugins no se presentan como comandos nativos. Para confirmar un comando concreto, consultar :help en el editor instalado. En los ejemplos, <Esc>, <CR>, <C-x> significan Escape, Intro y Ctrl+x; [n] es un número opcional, no caracteres que deban escribirse.
+La guía se centra en Vim moderno y en el núcleo de edición compartido con Neovim. No todas las opciones o interfaces son idénticas entre ambos. Los comandos de plugins no se presentan como comandos nativos. Para confirmar un comando concreto, consultar :help en el editor instalado. En los ejemplos, `<Esc>`, `<CR>`, `<C-x>` significan Escape, Intro y Ctrl+x; [n] es un número opcional, no caracteres que deban escribirse.
 
 ## Índice
 
@@ -27,13 +27,13 @@ Un **búfer** contiene el texto en memoria; una **ventana** es una vista sobre u
 
 | Modo | Entrada | Finalidad |
 | --- | --- | --- |
-| Normal | Esc | Componer órdenes de movimiento y edición. |
-| Inserción | i, a, o, I, A, O | Introducir texto. |
-| Visual carácter | v | Selección por caracteres. |
-| Visual línea | V | Selección de líneas. |
-| Visual bloque | Ctrl-v | Selección rectangular. |
-| Reemplazo | R | Sobrescribir texto. |
-| Línea de comandos | :, /, ? | Ex, búsqueda y órdenes de configuración. |
+| `Normal` | Esc | Componer órdenes de movimiento y edición. |
+| `Inserción` | i, a, o, I, A, O | Introducir texto. |
+| `Visual carácter` | v | Selección por caracteres. |
+| `Visual línea` | V | Selección de líneas. |
+| `Visual bloque` | Ctrl-v | Selección rectangular. |
+| `Reemplazo` | R | Sobrescribir texto. |
+| `Línea de comandos` | :, /, ? | Ex, búsqueda y órdenes de configuración. |
 
 El lenguaje de edición combina un registro opcional, un número, un operador y un movimiento u objeto de texto. Por ejemplo, d2w elimina hasta el destino de dos movimientos w; ci( cambia el interior del paréntesis. Las teclas mayúsculas y minúsculas suelen tener significados distintos.
 
@@ -45,32 +45,32 @@ Ayuda: :help vim-modes, :help operator, :help text-objects.
 
 | Comando de terminal | Acción |
 | --- | --- |
-| vim archivo / nvim archivo | Abrir archivo. |
-| vim +42 archivo | Posicionarse en la línea 42. |
-| vim +/patrón archivo | Buscar al abrir. |
-| vim -R archivo | Abrir con readonly; no es una barrera de seguridad. |
-| vim -m archivo | Desactivar la escritura mediante write; el búfer puede seguir siendo modificable. |
-| vim -M archivo | Desactivar modifiable y write inicialmente. |
-| vim -o archivos / -O archivos | Ventanas horizontales / verticales. |
-| vim -p archivos | Pestañas. |
-| vim -d a b | Modo diff. |
-| vim -r archivo | Intentar recuperar el archivo desde un swap existente. |
-| vim -u NONE -N archivo | Vim sin vimrc personal y en modo nocompatible; útil para aislar problemas. |
-| nvim --clean archivo | Neovim con configuración limpia. |
+| `vim archivo / nvim archivo` | Abrir archivo. |
+| `vim +42 archivo` | Posicionarse en la línea 42. |
+| `vim +/patrón archivo` | Buscar al abrir. |
+| `vim -R archivo` | Abrir con readonly; no es una barrera de seguridad. |
+| `vim -m archivo` | Desactivar la escritura mediante write; el búfer puede seguir siendo modificable. |
+| `vim -M archivo` | Desactivar modifiable y write inicialmente. |
+| `vim -o archivos / -O archivos` | Ventanas horizontales / verticales. |
+| `vim -p archivos` | Pestañas. |
+| `vim -d a b` | Modo diff. |
+| `vim -r archivo` | Intentar recuperar el archivo desde un swap existente. |
+| `vim -u NONE -N archivo` | Vim sin vimrc personal y en modo nocompatible; útil para aislar problemas. |
+| `nvim --clean archivo` | Neovim con configuración limpia. |
 
 | Comando Ex | Acción |
 | --- | --- |
-| :e archivo | Abrir otro archivo. |
-| :e! | Volver a leer el archivo, descartando cambios del búfer. |
-| :w | Guardar. |
-| :w otro | Escribir en otro archivo. No equivale necesariamente a cambiar su identidad. |
-| :saveas otro | Guardar con otro nombre y editar ese archivo. |
-| :wq / :x | Guardar y salir; :x solo escribe si se modificó. |
-| :q / :qa | Cerrar ventana / salir de todas. |
-| :q! / :qa! | Descartar cambios no guardados en el ámbito correspondiente. |
-| :help tema | Ayuda específica. |
-| :helpgrep patrón | Buscar en los archivos de ayuda; resultados en quickfix. |
-| :version | Versión y características. |
+| `:e archivo` | Abrir otro archivo. |
+| `:e!` | Volver a leer el archivo, descartando cambios del búfer. |
+| `:w` | Guardar. |
+| `:w otro` | Escribir en otro archivo. No equivale necesariamente a cambiar su identidad. |
+| `:saveas otro` | Guardar con otro nombre y editar ese archivo. |
+| `:wq / :x` | Guardar y salir; :x solo escribe si se modificó. |
+| `:q / :qa` | Cerrar ventana / salir de todas. |
+| `:q! / :qa!` | Descartar cambios no guardados en el ámbito correspondiente. |
+| `:help tema` | Ayuda específica. |
+| `:helpgrep patrón` | Buscar en los archivos de ayuda; resultados en quickfix. |
+| `:version` | Versión y características. |
 
 ZZ equivale funcionalmente a :x en modo Normal; ZQ sale sin guardar. Practicar primero en un archivo temporal. No usar la fuerza (!) para evitar mensajes sin comprender su significado.
 
@@ -80,30 +80,30 @@ Aprendizaje guiado: vimtutor (Vim) o :Tutor (Neovim, si está disponible).
 
 | Movimiento | Destino |
 | --- | --- |
-| h j k l | Izquierda, abajo, arriba, derecha. |
-| w b e / W B E | Inicio siguiente, inicio anterior, final; mayúsculas usan WORD delimitada por espacios. |
-| ge / gE | Final de palabra anterior. |
-| 0 / ^ / $ | Inicio físico, primer carácter no blanco, final de línea. |
-| g0 / g^ / g$ | Equivalentes sobre línea visual cuando hay wrap. |
-| gj / gk | Línea visual siguiente/anterior. |
-| f{c} / F{c} | Próximo/anterior carácter c en esta línea. |
-| t{c} / T{c} | Antes/después del carácter buscado. |
-| ; / , | Repetir f, F, t, T en la misma dirección / opuesta. |
-| % | Pareja de delimitadores admitida; con número, porcentaje del archivo. |
-| ( ) / { } | Frases / párrafos. |
-| [[ / ]] | Secciones, según reglas de movimiento. |
-| gg / G / 42G | Inicio / final / línea concreta. |
-| 8\| | Columna 8. |
-| H M L | Parte superior, central o inferior de la ventana. |
-| Ctrl-f / Ctrl-b | Avanzar/retroceder una pantalla. |
-| Ctrl-d / Ctrl-u | Avanzar/retroceder media pantalla, según scroll. |
-| Ctrl-e / Ctrl-y | Desplazar vista una línea. |
-| zt / zz / zb | Colocar línea actual arriba, centro o abajo. |
-| ma / 'a / `a | Marca a; volver a su línea o a su posición exacta (la última usa acento grave). |
-| Ctrl-o / Ctrl-i | Posición anterior / siguiente de la jumplist. |
-| g; / g, | Posición anterior / siguiente de cambios. |
-| :jumps / :changes / :marks | Consultar saltos, cambios y marcas. |
-| Ctrl-^ | Archivo/búfer alternativo. |
+| `h j k l` | Izquierda, abajo, arriba, derecha. |
+| `w b e / W B E` | Inicio siguiente, inicio anterior, final; mayúsculas usan WORD delimitada por espacios. |
+| `ge / gE` | Final de palabra anterior. |
+| `0 / ^ / $` | Inicio físico, primer carácter no blanco, final de línea. |
+| `g0 / g^ / g$` | Equivalentes sobre línea visual cuando hay wrap. |
+| `gj / gk` | Línea visual siguiente/anterior. |
+| `f{c} / F{c}` | Próximo/anterior carácter c en esta línea. |
+| `t{c} / T{c}` | Antes/después del carácter buscado. |
+| `; / ,` | Repetir f, F, t, T en la misma dirección / opuesta. |
+| `%` | Pareja de delimitadores admitida; con número, porcentaje del archivo. |
+| `( ) / { }` | Frases / párrafos. |
+| `[[ / ]]` | Secciones, según reglas de movimiento. |
+| `gg / G / 42G` | Inicio / final / línea concreta. |
+| `8\|` | Columna 8. |
+| `H M L` | Parte superior, central o inferior de la ventana. |
+| `Ctrl-f / Ctrl-b` | Avanzar/retroceder una pantalla. |
+| `Ctrl-d / Ctrl-u` | Avanzar/retroceder media pantalla, según scroll. |
+| `Ctrl-e / Ctrl-y` | Desplazar vista una línea. |
+| `zt / zz / zb` | Colocar línea actual arriba, centro o abajo. |
+| ``ma / 'a / `a`` | Marca a; volver a su línea o a su posición exacta (la última usa acento grave). |
+| `Ctrl-o / Ctrl-i` | Posición anterior / siguiente de la jumplist. |
+| `g; / g,` | Posición anterior / siguiente de cambios. |
+| `:jumps / :changes / :marks` | Consultar saltos, cambios y marcas. |
+| `Ctrl-^` | Archivo/búfer alternativo. |
 
 Las palabras dependen de iskeyword y del tipo de movimiento; WORD es una secuencia de caracteres no blancos. Los movimientos pueden ser inclusivos o exclusivos y afectar caracteres o líneas; esta distinción determina el alcance de d, c, y. :help motion.txt.
 
@@ -111,30 +111,30 @@ Las palabras dependen de iskeyword y del tipo de movimiento; WORD es una secuenc
 
 | Operador | Función |
 | --- | --- |
-| d | Eliminar. |
-| c | Cambiar: eliminar e iniciar inserción. |
-| y | Copiar a un registro (yank). |
-| > / < | Aumentar/reducir sangrado. |
-| = | Reindentar según configuración. |
-| g~ / gu / gU | Cambiar caso / minúsculas / mayúsculas. |
-| gq | Reformatear texto según opciones. |
-| ! | Filtrar líneas mediante un comando externo. |
+| `d` | Eliminar. |
+| `c` | Cambiar: eliminar e iniciar inserción. |
+| `y` | Copiar a un registro (yank). |
+| `> / <` | Aumentar/reducir sangrado. |
+| `=` | Reindentar según configuración. |
+| `g~ / gu / gU` | Cambiar caso / minúsculas / mayúsculas. |
+| `gq` | Reformatear texto según opciones. |
+| `!` | Filtrar líneas mediante un comando externo. |
 
 Duplicar el operador suele operar por líneas: dd, cc, yy, >>, <<, ==, gqq. Algunos objetos son exclusivos de Vim moderno y Neovim, no del vi clásico.
 
 | Objeto | Interior (i) / alrededor (a) |
 | --- | --- |
-| iw / aw | Palabra / palabra con espacios asociados. |
-| iW / aW | WORD. |
-| is / as | Frase. |
-| ip / ap | Párrafo. |
-| i( / a( (también ib / ab) | Bloque delimitado por paréntesis. |
-| i{ / a{ (también iB / aB) | Bloque entre llaves. |
-| i[ / a[ | Corchetes. |
-| i< / a< | Ángulos. |
-| i" / a" | Comillas dobles. |
-| i' / a' | Comillas simples. |
-| it / at | Etiqueta XML/HTML, interior o bloque. |
+| `iw / aw` | Palabra / palabra con espacios asociados. |
+| `iW / aW` | WORD. |
+| `is / as` | Frase. |
+| `ip / ap` | Párrafo. |
+| `i( / a( (también ib / ab)` | Bloque delimitado por paréntesis. |
+| `i{ / a{ (también iB / aB)` | Bloque entre llaves. |
+| `i[ / a[` | Corchetes. |
+| `i< / a<` | Ángulos. |
+| `i" / a"` | Comillas dobles. |
+| `i' / a'` | Comillas simples. |
+| `it / at` | Etiqueta XML/HTML, interior o bloque. |
 
 Ejemplos: diw elimina la palabra sin seleccionar su separador; da" elimina las comillas y su contenido; ci{ cambia el cuerpo del bloque; yip copia el párrafo; =ap reindenta un párrafo. 3dd elimina tres líneas; 2d3w aplica seis movimientos w.
 
@@ -142,20 +142,20 @@ Ejemplos: diw elimina la palabra sin seleccionar su separador; da" elimina las c
 
 | Tecla Normal | Acción |
 | --- | --- |
-| i / a | Insertar antes/después del cursor. |
-| I / A | Insertar al inicio no blanco / final de la línea. |
-| o / O | Abrir línea debajo/encima. |
-| r / R | Reemplazar carácter / entrar en modo Reemplazo. |
-| s / S | Sustituir carácter(es) / línea. |
-| x / X | Borrar carácter actual / anterior. |
-| D / C | Borrar/cambiar hasta final de línea. |
-| J / gJ | Unir líneas con tratamiento de espacios / sin añadir o ajustar espacios. |
-| ~ | Alternar mayúscula/minúscula. |
-| . | Repetir último cambio. |
-| Ctrl-a / Ctrl-x | Incrementar/decrementar número según nrformats. |
-| v / V / Ctrl-v | Selección por caracteres, líneas o bloque. |
-| gv | Recuperar selección visual anterior. |
-| o en Visual | Cambiar el extremo activo de la selección. |
+| `i / a` | Insertar antes/después del cursor. |
+| `I / A` | Insertar al inicio no blanco / final de la línea. |
+| `o / O` | Abrir línea debajo/encima. |
+| `r / R` | Reemplazar carácter / entrar en modo Reemplazo. |
+| `s / S` | Sustituir carácter(es) / línea. |
+| `x / X` | Borrar carácter actual / anterior. |
+| `D / C` | Borrar/cambiar hasta final de línea. |
+| `J / gJ` | Unir líneas con tratamiento de espacios / sin añadir o ajustar espacios. |
+| `~` | Alternar mayúscula/minúscula. |
+| `.` | Repetir último cambio. |
+| `Ctrl-a / Ctrl-x` | Incrementar/decrementar número según nrformats. |
+| `v / V / Ctrl-v` | Selección por caracteres, líneas o bloque. |
+| `gv` | Recuperar selección visual anterior. |
+| `o en Visual` | Cambiar el extremo activo de la selección. |
 
 En modo Inserción: Ctrl-w borra palabra anterior, Ctrl-u borra texto insertado hasta el comienzo de la línea o inserción según contexto, Ctrl-t/Ctrl-d cambian sangrado, Ctrl-a inserta el último texto insertado, Ctrl-r {registro} inserta su contenido. Ctrl-n/Ctrl-p buscan candidatos de completado; Ctrl-x Ctrl-o usa omnifunc cuando está configurada.
 
@@ -165,16 +165,16 @@ Edición por columnas: Ctrl-v, extender selección, I, escribir prefijo, Esc. Co
 
 | Registro | Significado |
 | --- | --- |
-| "" | Sin nombre: último yank/delete/change que corresponda. |
-| "0 | Último yank sin registro explícito. |
-| "1 a "9 | Historial de determinados borrados y cambios; no todos los borrados entran aquí. |
-| "- | Borrado pequeño (normalmente menos de una línea). |
-| "a a "z | Registros con nombre; mayúscula añade al registro en vez de reemplazarlo. |
-| "_ | Agujero negro; descartar sin modificar los registros normales. |
-| "+ / "* | Portapapeles / selección, si el editor y el entorno tienen proveedor compatible. |
-| "/ | Patrón de búsqueda anterior. |
-| ". | Último texto insertado. |
-| "% / "# | Nombre del archivo actual / alternativo. |
+| `""` | Sin nombre: último yank/delete/change que corresponda. |
+| `"0` | Último yank sin registro explícito. |
+| `"1 a "9` | Historial de determinados borrados y cambios; no todos los borrados entran aquí. |
+| `"-` | Borrado pequeño (normalmente menos de una línea). |
+| `"a a "z` | Registros con nombre; mayúscula añade al registro en vez de reemplazarlo. |
+| `"_` | Agujero negro; descartar sin modificar los registros normales. |
+| `"+ / "*` | Portapapeles / selección, si el editor y el entorno tienen proveedor compatible. |
+| `"/` | Patrón de búsqueda anterior. |
+| `".` | Último texto insertado. |
+| `"% / "#` | Nombre del archivo actual / alternativo. |
 
 "ayy copia una línea a a; "ap pega a; "0p recupera el último yank aunque se haya borrado otro texto; "_dd elimina sin alterar el registro sin nombre. :registers muestra registros; :put a pega como líneas.
 
@@ -192,39 +192,41 @@ Vim tiene su propio dialecto de regex. No copiar sin adaptación expresiones de 
 
 | Patrón Vim (magic habitual) | Semántica |
 | --- | --- |
-| . / \_. | Cualquier carácter salvo salto / también salto. |
-| ^ / $ | Inicio / final de línea. |
-| [abc] / [^abc] | Clase positiva / negativa. |
-| [[:alpha:]] | Clase POSIX. |
-| * / \+ / \? | Cero o más / uno o más / cero o uno. |
-| \{n,m} / \{-} | Repeticiones acotadas / mínimo posible. |
-| \(patrón\) / \%(...\) | Grupo capturante / no capturante. |
-| \1 ... \9 | Referencias a grupos capturados. |
-| \| | Alternancia. |
-| \< / \> | Límites de palabra, según iskeyword. |
-| \d / \s / \w | Dígito / blanco / carácter de palabra del dialecto. |
-| \k | Carácter de palabra según iskeyword. |
-| \c / \C | Ignorar / respetar caso explícitamente. |
-| \zs / \ze | Fijar inicio / final de la coincidencia devuelta. |
-| atom\@= / atom\@! | Aserción positiva / negativa hacia delante. |
-| atom\@<= / atom\@<! | Aserción positiva / negativa hacia atrás. |
-| \v / \V | Very magic / very nomagic para el resto del patrón. |
-| \%>10l / \%<20l | Restringir a líneas mayores/menores que el límite. |
+| `. / \_.` | Cualquier carácter salvo salto / también salto. |
+| `^ / $` | Inicio / final de línea. |
+| `[abc] / [^abc]` | Clase positiva / negativa. |
+| `[[:alpha:]]` | Clase POSIX. |
+| `* / \+ / \?` | Cero o más / uno o más / cero o uno. |
+| `\{n,m} / \{-}` | Repeticiones acotadas / mínimo posible. |
+| `\(patrón\) / \%(...\)` | Grupo capturante / no capturante. |
+| `\1 ... \9` | Referencias a grupos capturados. |
+| barra inversa seguida de barra vertical | Alternancia. |
+| `\< / \>` | Límites de palabra, según iskeyword. |
+| `\d / \s / \w` | Dígito / blanco / carácter de palabra del dialecto. |
+| `\k` | Carácter de palabra según iskeyword. |
+| `\c / \C` | Ignorar / respetar caso explícitamente. |
+| `\zs / \ze` | Fijar inicio / final de la coincidencia devuelta. |
+| `atom\@= / atom\@!` | Aserción positiva / negativa hacia delante. |
+| `atom\@<= / atom\@<!` | Aserción positiva / negativa hacia atrás. |
+| `\v / \V` | Very magic / very nomagic para el resto del patrón. |
+| `\%>10l / \%<20l` | Restringir a líneas mayores/menores que el límite. |
+
+Ejemplo de alternancia: `foo\|bar` busca foo o bar.
 
 En el reemplazo: & representa la coincidencia completa; \1 representa la primera captura; \r inserta un salto de línea; \u/\l cambian el siguiente carácter y \U/\L actúan hasta \E. En patrón, \r significa retorno de carro, no salto de línea; buscar saltos con \n o átomos \_.
 
 | Comando | Resultado |
 | --- | --- |
-| :s/viejo/nuevo/ | Primera coincidencia de la línea actual. |
-| :%s/viejo/nuevo/g | Todas las coincidencias por línea en todo el búfer. |
-| :%s/viejo/nuevo/gc | Igual, pidiendo confirmación. |
-| :%s/viejo/nuevo/gn | Contar coincidencias sin reemplazar. |
-| :'<,'>s/viejo/nuevo/g | Sustitución en líneas seleccionadas visualmente. |
-| :%s#ruta/antigua#ruta/nueva#g | Delimitador alternativo. |
-| :%s/\s\+$//e | Eliminar blancos finales; e evita error si no hay coincidencias. |
-| :%s/\v([[:alpha:]]+), ([[:alpha:]]+)/\2 \1/gc | Intercambiar dos grupos, con confirmación. |
-| :%s/\v(foo)(bar)/\1-\2/g | Insertar separador entre capturas. |
-| :%s/patrón/\=expresión/g | Reemplazo mediante expresión Vimscript; consultar :help sub-replace-expression. |
+| `:s/viejo/nuevo/` | Primera coincidencia de la línea actual. |
+| `:%s/viejo/nuevo/g` | Todas las coincidencias por línea en todo el búfer. |
+| `:%s/viejo/nuevo/gc` | Igual, pidiendo confirmación. |
+| `:%s/viejo/nuevo/gn` | Contar coincidencias sin reemplazar. |
+| `:'<,'>s/viejo/nuevo/g` | Sustitución en líneas seleccionadas visualmente. |
+| `:%s#ruta/antigua#ruta/nueva#g` | Delimitador alternativo. |
+| `:%s/\s\+$//e` | Eliminar blancos finales; e evita error si no hay coincidencias. |
+| `:%s/\v([[:alpha:]]+), ([[:alpha:]]+)/\2 \1/gc` | Intercambiar dos grupos, con confirmación. |
+| `:%s/\v(foo)(bar)/\1-\2/g` | Insertar separador entre capturas. |
+| `:%s/patrón/\=expresión/g` | Reemplazo mediante expresión Vimscript; consultar :help sub-replace-expression. |
 
 & en Normal repite la última sustitución en la línea actual sin conservar flags; :&& repite conservando flags. :~ usa el último patrón de búsqueda y el reemplazo de la última sustitución. Confirmar los flags y la opción gdefault cuando los resultados difieran.
 
@@ -236,27 +238,27 @@ Un rango describe líneas, no bytes. . es la actual, $ la última, % equivale a 
 
 | Comando | Acción |
 | --- | --- |
-| :42 | Ir a línea 42. |
-| :10,20p | Mostrar líneas 10 a 20. |
-| :10,20d | Eliminar esas líneas. |
-| :10,20y a | Copiar a registro a. |
-| :10,20t$ | Copiar al final del búfer. |
-| :10,20m0 | Mover al principio del búfer. |
-| :10,20j | Unir líneas del rango. |
-| :g/patrón/p | Mostrar líneas que coinciden. |
-| :v/patrón/p | Mostrar líneas que no coinciden. |
-| :g/patrón/d | Eliminar líneas coincidentes. |
-| :g/patrón/s/uno/dos/g | Sustituir dentro de las líneas coincidentes. |
-| :%sort | Ordenar líneas en el editor. |
-| :%sort u | Ordenar y eliminar duplicados. |
-| :normal! gg | Ejecutar teclas Normal ignorando remapeos. |
-| :10,20normal! I// | Insertar // al inicio no blanco de cada línea. |
-| :r archivo | Insertar contenido después de línea actual. |
-| :r !comando | Insertar la salida del comando. |
-| :!comando | Ejecutar comando externo sin filtrar texto. |
-| :10,20!sort | Reemplazar rango por salida del filtro externo. |
-| :w !comando | Enviar texto al comando; no equivale a guardar el archivo. |
-| :w >> archivo | Añadir contenido al final de archivo. |
+| `:42` | Ir a línea 42. |
+| `:10,20p` | Mostrar líneas 10 a 20. |
+| `:10,20d` | Eliminar esas líneas. |
+| `:10,20y a` | Copiar a registro a. |
+| `:10,20t$` | Copiar al final del búfer. |
+| `:10,20m0` | Mover al principio del búfer. |
+| `:10,20j` | Unir líneas del rango. |
+| `:g/patrón/p` | Mostrar líneas que coinciden. |
+| `:v/patrón/p` | Mostrar líneas que no coinciden. |
+| `:g/patrón/d` | Eliminar líneas coincidentes. |
+| `:g/patrón/s/uno/dos/g` | Sustituir dentro de las líneas coincidentes. |
+| `:%sort` | Ordenar líneas en el editor. |
+| `:%sort u` | Ordenar y eliminar duplicados. |
+| `:normal! gg` | Ejecutar teclas Normal ignorando remapeos. |
+| `:10,20normal! I//` | Insertar // al inicio no blanco de cada línea. |
+| `:r archivo` | Insertar contenido después de línea actual. |
+| `:r !comando` | Insertar la salida del comando. |
+| `:!comando` | Ejecutar comando externo sin filtrar texto. |
+| `:10,20!sort` | Reemplazar rango por salida del filtro externo. |
+| `:w !comando` | Enviar texto al comando; no equivale a guardar el archivo. |
+| `:w >> archivo` | Añadir contenido al final de archivo. |
 
 Los filtros reemplazan texto: verificar el rango, la salida y el estado de la operación. Usar :%sort en lugar de lanzar un proceso cuando su semántica sea suficiente. No ejecutar comandos shell, macros ni configuraciones de origen no confiable.
 
@@ -264,13 +266,13 @@ Los filtros reemplazan texto: verificar el rango, la salida y el estado de la op
 
 | Búferes | Ventanas | Pestañas |
 | --- | --- | --- |
-| :ls / :buffers | :split archivo | :tabnew archivo |
-| :b número/nombre | :vsplit archivo | :tabs |
-| :bn / :bp | Ctrl-w h/j/k/l | gt / gT |
-| :bfirst / :blast | Ctrl-w w / W | :tabnext / :tabprevious |
-| :b# | Ctrl-w p | :tabmove |
-| :bd | Ctrl-w q / :close | :tabclose |
-| :args / :argdo | Ctrl-w o / :only | :tabonly |
+| `:ls / :buffers` | `:split archivo` | `:tabnew archivo` |
+| `:b número/nombre` | `:vsplit archivo` | `:tabs` |
+| `:bn / :bp` | `Ctrl-w h/j/k/l` | `gt / gT` |
+| `:bfirst / :blast` | `Ctrl-w w / W` | `:tabnext / :tabprevious` |
+| `:b#` | `Ctrl-w p` | `:tabmove` |
+| `:bd` | `Ctrl-w q / :close` | `:tabclose` |
+| `:args / :argdo` | `Ctrl-w o / :only` | `:tabonly` |
 
 Ctrl-w = iguala tamaños; Ctrl-w +/- aumenta/reduce altura; Ctrl-w >/< aumenta/reduce ancho; Ctrl-w _ / Ctrl-w \| maximiza altura/ancho. Ctrl-w H/J/K/L mueve una ventana al extremo correspondiente; Ctrl-w T la mueve a una pestaña nueva. :new y :vnew crean una ventana con búfer nuevo. :sfind busca usando path. :bdelete no equivale a eliminar un archivo del disco.
 
@@ -282,17 +284,17 @@ Ayuda: :help windows.txt, :help buffers, :help tabpage.
 
 | Función | Comandos nativos |
 | --- | --- |
-| Buscar definición mediante tags | Ctrl-], :tag nombre, Ctrl-t, :tags, :tselect. Generar tags con ctags compatible y revisar su configuración. |
-| Abrir archivo bajo cursor | gf, Ctrl-w f; depende de path/suffixesadd. |
-| Definición local por búsqueda textual | gd; no sustituye un análisis semántico. |
-| Búsqueda en archivos | :vimgrep /patrón/j **/*.c; limitar ámbito a archivos pertinentes. |
-| Resultados globales | :copen, :cnext, :cprevious, :cfirst, :clast, :cclose. |
-| Resultados de ventana | :lopen, :lnext, :lprevious, :lclose. |
-| Compilación | :make, makeprg, errorformat y quickfix. Verificar el comando externo antes de ejecutarlo. |
-| Formato/sangrado | =, gg=G, gq, formatoptions, textwidth; comprobar reglas del lenguaje. |
-| Plegado | za, zo, zc, zR, zM; foldmethod y foldlevel. |
-| Diff | vimdiff a b, :diffthis, :diffoff, :diffupdate, ]c/[c, :diffget, :diffput. |
-| Terminal integrada | :terminal en versiones que la ofrecen; modos y salida varían entre Vim y Neovim. |
+| Buscar definición mediante tags | `Ctrl-], :tag nombre, Ctrl-t, :tags, :tselect. Generar tags con ctags compatible y revisar su configuración.` |
+| Abrir archivo bajo cursor | `gf, Ctrl-w f; depende de path/suffixesadd.` |
+| Definición local por búsqueda textual | `gd; no sustituye un análisis semántico.` |
+| Búsqueda en archivos | `:vimgrep /patrón/j **/*.c; limitar ámbito a archivos pertinentes.` |
+| Resultados globales | `:copen, :cnext, :cprevious, :cfirst, :clast, :cclose.` |
+| Resultados de ventana | `:lopen, :lnext, :lprevious, :lclose.` |
+| Compilación | `:make, makeprg, errorformat y quickfix. Verificar el comando externo antes de ejecutarlo.` |
+| Formato/sangrado | `=, gg=G, gq, formatoptions, textwidth; comprobar reglas del lenguaje.` |
+| Plegado | `za, zo, zc, zR, zM; foldmethod y foldlevel.` |
+| Diff | `vimdiff a b, :diffthis, :diffoff, :diffupdate, ]c/[c, :diffget, :diffput.` |
+| Terminal integrada | `:terminal en versiones que la ofrecen; modos y salida varían entre Vim y Neovim.` |
 
 En un conflicto Git, distinguir LOCAL, BASE, REMOTE y MERGED según el mergetool; no asumir que la ventana izquierda es siempre la rama propia, especialmente durante un rebase. Guardar la resolución, revisar git diff y git status desde una terminal y ejecutar las pruebas correspondientes. Un editor diff no autoriza la fusión.
 
@@ -344,7 +346,7 @@ foo(bar)
 2. En la última línea, colocar el cursor dentro de bar; ci(, escribir baz, Esc; u y Ctrl-r.
 3. Contar coincidencias con :%s/alpha/gamma/gn; repetir con gc y confirmar una; u para revertir.
 4. Copiar primera línea con "ayy y pegar al final con G"ap; comprobar :reg a.
-5. Con el cursor en la primera línea, grabar qaI# <Esc>jq; probar @a una vez sobre la siguiente línea. La q final termina la grabación. Comprobar el efecto antes de multiplicar repeticiones.
+5. Con el cursor en la primera línea, grabar qaI# `<Esc>`jq; probar @a una vez sobre la siguiente línea. La q final termina la grabación. Comprobar el efecto antes de multiplicar repeticiones.
 6. Crear una segunda ventana :split y comprobar que las dos vistas pueden compartir búfer; abrir otro archivo mediante :vsplit.
 7. Crear dos copias del texto, modificar una y abrirlas con vim -d; recorrer cambios y revisar antes de copiar diferencias.
 
