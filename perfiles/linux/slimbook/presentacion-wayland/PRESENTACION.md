@@ -1,0 +1,103 @@
+# Presentación Wayland por salida — Fase 5
+
+Este prototipo **analiza**, pero no captura, realimentación de una ventana
+sintética. Python 3.9 o posterior, sin dependencias; no conecta con Wayland,
+no toma imágenes, no abre otras aplicaciones y no modifica el sistema.
+
+```sh
+python3 -B -m unittest -v
+python3 -B presentacion.py prueba-presentacion.jsonl
+```
+
+La muestra es artificial y regenerable con
+`python3 -B generar_fixture.py`. Debe producir tres intervalos válidos
+(p50/p95/p99: 6/12/12 ms), un intervalo nominal tardío, un descarte y siete
+presentaciones atribuibles a LCD. No es una medición del equipo.
+Se verificaron siete pruebas, incluidos trece casos inválidos.
+
+## Estado de disponibilidad
+
+En el host de preparación, `cc`, `pkg-config`, `kscreen-doctor` y la biblioteca
+dinámica `libwayland-client0` están presentes. No se encontraron
+`wayland-scanner`, `wayland-info`, `weston-simple-shm`,
+`weston-presentation-shm`, ni entradas pkg-config para desarrollo
+`wayland-client` y `wayland-protocols`. `kscreen-doctor` da topología y modos,
+no eventos de presentación. No se instaló nada. No se abrió una ventana de
+prueba ni se capturó contenido durante la ventana operativa de migración.
+
+## Contrato JSONL v1
+
+Una cabecera y una línea por actualización **resuelta**, en orden de envío,
+tomadas de un único ensayo:
+
+- Cabecera: `schema:1`, `output` (alias sin datos personales, por ejemplo
+  `LCD`/ `EXT`), `nominal_millihz` entero (165 Hz = 165000 mHz), y booleanos
+  `fixed_refresh`, `submit_clock_matches`.
+- Línea común: `commit` consecutivo desde 1, `kind` igual a `presented` o
+  `discarded`, `outputs` (lista de alias que describe atribución inequívoca;
+  vacío si se desconoce, varios si no puede separarse), `output_epoch`
+  (entero no decreciente), `submit_ns` (entero ns del reloj de la captura).
+  La época avanza cada vez que cambia la pertenencia de la superficie a
+  las salidas, cambia el modo o hay una discontinuidad de atribución, aunque
+  la salida vuelva a su estado anterior entre dos commits.
+- Solo `presented`: `presented_ns` (ns del reloj comunicado por el protocolo),
+  `refresh_ns` (duración nominal en ns comunicada, 0 si no disponible),
+  `seq` (contador combinado, 0 cuando no existe) y `flags` como lista
+  de nombres del protocolo, sin inventar indicadores ausentes.
+- Solo declarar `submit_clock_matches` tras medir `submit_ns` en la misma
+  base de tiempo que el protocolo, inmediatamente alrededor del commit
+  y envío efectivo; registrar la convención. Solo declarar
+  `fixed_refresh` tras constatar salida en frecuencia fija; no inferirlo del
+  perfil nominal ni de la ausencia de flags. Cabecera y asignación son
+  evidencia del capturador, no afirmaciones que este analizador pueda
+  verificar por sí solo.
+- Al detener el ensayo, un resultado que sigue pendiente **no** es
+  `discarded`: esperar de forma acotada a los feedbacks; si no se completa,
+  invalidar la repetición y reportar cuántos faltaron fuera del analizador.
+  No insertar, inventar ni omitir filas intermedias.
+
+Los percentiles son de rango más próximo. Los intervalos se calculan entre
+presentaciones consecutivas de la salida, sin cruzar descartes, atribución
+ambigua, otra salida, ausencia de salida o cambio de época. El recuento
+de intervalos >1,5 veces el periodo nominal es solo un **indicador de cadencia
+de la aplicación**, no de fotogramas perdidos, ni de la causa de la demora.
+Los descartes se cuentan por separado. Sin reloj común no hay latencia;
+con reloj común se mide envío→presentación del búfer, no latencia de entrada
+a fotones. El informe no incorpora títulos de ventanas, píxeles, EDID ni
+identificadores de usuario.
+
+## Próximo ensayo nativo (fuera de operación crítica)
+
+1. Comprobar sesión Wayland, versión del compositor y modos con herramientas
+   de solo consulta. No confundir disponibilidad del protocolo con uso del
+   protocolo por el cliente.
+2. En un cliente dedicado de superficie sintética (`xdg_toplevel` y búferes
+   pequeños, limitados y reutilizados), solicitar `wp_presentation.feedback`
+   antes de cada `wl_surface.commit`, empezar tras configurar y calentar,
+   registrar los resultados ordenados por envío. Esperar con `poll` acotado
+   o mecanismo equivalente, no sondear en bucle. Ante timeout o cierre,
+   invalidar la repetición. Usar alias asignados internamente a las salidas,
+   no sus datos de inventario. No retocar el compositor para obtener datos.
+3. Probar por separado la pantalla interna y las externas: misma escena,
+   tamaño, modo, efectos y condiciones. El operador ubica y confirma la
+   ventana completamente contenida. El cliente observa `wl_surface.enter`
+   y `leave`; en caso de discrepancia, transiciones o varias salidas, no
+   acredita atribución inequívoca. Cinco ensayos breves de 10 s por condición,
+   sin incluir calentamiento ni mezclar ventanas. Revisar p50/p95/p99 y
+   cobertura antes de medir con una carga adicional, cuya ventana se
+   coordina por separado.
+4. Si el cliente se anima mediante callback de frame, separar el ritmo
+   de envío de la cadencia de presentación. Si las condiciones de dos
+   repeticiones difieren, no combinar sus muestras como un único ensayo.
+
+KWin v6.6.7 upstream anuncia `wp_presentation` versión 2 y
+`CLOCK_MONOTONIC`. Su implementación envía secuencia cero y no emite
+`sync_output` en este camino; tampoco establece los flags de copia cero ni
+de frecuencia fija/variable. No usar su ausencia como evidencia negativa.
+Verificar la revisión instalada por si contiene cambios de distribución.
+Ninguna de estas medidas por sí sola demuestra direct scanout, VRR activo
+ni latencia de entrada. Las consultas de metadatos de pantallas tampoco.
+
+Fuentes primarias: [protocolo Wayland](https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/presentation-time/presentation-time.xml),
+[KWin v6.6.7, feedback](https://raw.githubusercontent.com/KDE/kwin/v6.6.7/src/wayland/presentationtime.cpp),
+[KWin v6.6.7, compositor](https://raw.githubusercontent.com/KDE/kwin/v6.6.7/src/compositor.cpp).
