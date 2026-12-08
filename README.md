@@ -1,6 +1,17 @@
 # Archivos de Configuración
 Archivos de Configuración de distintas herramientas usadas: Vim, Git, Bash, etc.
 
+## Documentación actual
+
+- [Configuración común de Git](.gitconfig) y [guía de instalación y alias](GUIA-GIT.md).
+- [Plantilla local de Git](gitconfig.local.example): identidad, firma y opciones de cada equipo, sin secretos.
+- [Guía de Vim y Neovim](GUIA-VIM.md): manual organizado y ampliado.
+- [Chuleta de vi original](chuleta-vi.txt): referencia histórica conservada.
+
+La configuración Git común no debe instalarse sin contrastar primero los ajustes locales. Las indicaciones de plugins que siguen son históricas; no se han revalidado en esta revisión.
+
+## Notas históricas de instalación
+
 Los archivos se pueden distribuir opcionalmente de la siguiente manera:
 
 _~/.bashrc_

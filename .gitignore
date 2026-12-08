@@ -1,3 +1,7 @@
 *.swp
 *.swo
 *.log
+
+# Configuración privada y credenciales locales (no versionar)
+.gitconfig.local
+gitconfig.local

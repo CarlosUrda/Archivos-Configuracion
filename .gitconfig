@@ -1,41 +1,81 @@
+# Configuración común Git para Linux (Lenovo y Slimbook).
+# Identidad, firma y opciones específicas: ~/.gitconfig.local (no versionar).
+# Consultar GUIA-GIT.md antes de instalar. No guardar secretos en Git.
+
 [color]
-        ui = auto
-        status = auto
-        branch = auto
-        interactive = auto
-        diff = auto
+    ui = auto
+
 [core]
-        editor = vim
-        autocrlf = false
-        eol = lf
-[push]
-        default = upstream
-[merge]
-        conflictstyle = diff3
-        tool = vimdiff
-[mergetool]
-        prompt = false
+    editor = nvim
+    autocrlf = input
+    eol = lf
+
+[init]
+    defaultBranch = main
+
 [user]
-        name = Carlos A. Gómez Urda
-        email = carlosurda@yahoo.es
-[branch]
-        autosetuprebase = always
-[credential]
-        helper = cache
-[diff]
-        tool = vimdiff
-        renames = copies
-        mnemonicPrefix = true
-[difftool]
-        prompt = false
+    useConfigOnly = true
+
 [alias]
-        d = difftool
-        l = log --oneline --graph --stat --decorate --all
-        ls = log --oneline --graph --decorate --all --shortstat
-        lf = log --all --graph --stat --relative-date --decorate --abbrev-commit -p
-        sb = show-branch --all --sha1-name
-        b = branch -vv -a
-        s = status -sb
-        ch = checkout
+    s = status --short -b
+    sh = show-branch --all --list
+    ls = log --graph --oneline --shortstat --all --decorate --relative-date
+    lg = log --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(dim white)- %an%C(reset)%C(bold yellow)%d%C(reset)' --graph --stat --all --decorate
+    l = log --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(dim white)- %an%C(reset)%C(bold yellow)%d%C(reset)' --graph --all --decorate
+    lstat = log --oneline --graph --stat --decorate --all
+    lf = log --all --graph --stat --relative-date --decorate --abbrev-commit -p
+    sb = show-branch --all --sha1-name
+    b = branch -vv -a
+    cm = commit -m
+    ca = commit -a
+    cam = commit -a -m
+    amm = commit --amend -m
+    amend = commit --amend
+    ch = checkout
+    chb = checkout -b
+    p = push -v --progress
+    d = difftool
+
+[diff]
+    renames = true
+    mnemonicPrefix = true
+    tool = vimdiff
+
+[difftool]
+    prompt = false
+
+[merge]
+    ff = false
+    conflictStyle = diff3
+    tool = vimdiff
+
+[mergetool]
+    prompt = false
+
+[pull]
+    rebase = merges
+
+[commit]
+    gpgSign = false
+
+[push]
+    default = upstream
+    gpgSign = false
+
+[http]
+    sslVerify = true
+
+[credential "https://github.com"]
+    useHttpPath = true
+    helper =
+    helper = "!\"$HOME/.local/bin/gh\" auth git-credential"
+
+[credential "https://gist.github.com"]
+    helper =
+    helper = "!\"$HOME/.local/bin/gh\" auth git-credential"
+
 [help]
-        autocorrect = 10
+    autocorrect = 0
+
+[include]
+    path = ~/.gitconfig.local
