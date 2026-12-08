@@ -63,5 +63,5 @@ require('lazy').setup({
     performance={cache={enabled=not windows},rtp={disabled_plugins={'tohtml','tutor'}}} })
 -- Las gramáticas se provisionan explícitamente con el instalador, no en cada arranque.
 if vim.uv.fs_stat(root .. '/nvim-treesitter/queries') then
-  vim.opt.rtp:prepend(root .. '/nvim-treesitter')
+  require('dev.treesitter').prepend_queries(root .. '/nvim-treesitter')
 end
