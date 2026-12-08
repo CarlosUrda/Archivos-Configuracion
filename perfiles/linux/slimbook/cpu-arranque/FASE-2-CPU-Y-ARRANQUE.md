@@ -1,0 +1,31 @@
+# Slimbook: procedencia del límite de CPU y diagnóstico del arranque
+
+Es una investigación de solo lectura ejecutada sobre el Slimbook. No se recompiló ni reinició el kernel, ni se alteraron servicios, GRUB, límites de ACPI, BIOS, boost, batería o parámetros sysfs. No se generó carga intensa mientras había trabajo operativo pendiente.
+
+## Tres fenómenos separados
+
+1. **Selección del controlador.** Liquorix 7.3.6-1: `CONFIG_X86_AMD_PSTATE=y` y `CONFIG_CMDLINE_BOOL=y`, con `amd_pstate=disable` en la línea integrada por el compilador; `CONFIG_CMDLINE_OVERRIDE` no está activado. El valor aparece en `/proc/cmdline` y el registro del kernel confirma que el driver se deshabilitó expresamente. No está en el fichero fuente de ajustes de GRUB ni en las entradas generadas. Las interfaces CPPC de cpu0 publican valores de rendimiento, pero esto no prueba estabilidad con otro controlador. La línea compilada también contiene `audit=0`, `intel_pstate=disable` y `split_lock_detect=off`; contrastar la política de seguridad y auditoría al seleccionar un kernel, sin replicar esos valores innecesariamente. El argumento Intel añadido desde GRUB no es una justificación del comportamiento del Ryzen.
+2. **Límite efectivo.** Las 16 políticas activas de `acpi-cpufreq` coinciden: `bios_limit=1800000`, `scaling_max_freq=1800000`, `cpuinfo_max_freq=4372349` kHz. El mínimo permitido era 1,4 GHz. El daemon de gestión registra intentos de solicitar 4372 MHz y que el valor efectivo permanece en 1800. `bios_limit` es un límite proporcionado al controlador por la capa de plataforma; no sabemos por qué la plataforma lo fijó (política firmware/EC/alimentación entre hipótesis), ni es seguro ignorarlo. `cpufrequtils` también configura el gobernador performance; no tiene frecuencias explícitas en el fichero observado. `processor.ignore_ppc=0`; conservar ese comportamiento. No alterar ACPI, MSR o protecciones ni presumir que un controlador diferente puede o debe saltarse el límite.
+3. **Boost.** En la primera lectura `boost=0`; en otra, `boost=1`. El registro reciente de `auto-cpufreq` confirma decisiones en ambos sentidos, y el código instalado escribe el ajuste según su política. Aunque se observó boost activo, las 16 políticas seguían con techo 1,8 GHz. Por tanto no se acredita boost permanentemente desactivado, y forzarlo no solucionaría por sí solo el límite medido. No desactivar ni sustituir el daemon, ni cambiar la política de batería.
+
+## Arranque: 33,420 s en el cargador; causa exacta no demostrada
+
+La medición de `systemd-analyze time` es 61,630 s en total: 8,492 firmware, 33,420 loader, 3,694 kernel, 16,024 espacio de usuario. No mide tiempo hasta que todas las aplicaciones de la sesión están listas. La configuración fuente fija menú de 3 s. GRUB generado emplea 30 s si `recordfail=1`, 3 s en el resto. El entorno GRUB actual no contiene `recordfail`; la unidad de arranque exitoso ejecutó el borrado normal de esa variable y coincide temporalmente con la última modificación del bloque. El estado actual no prueba el estado al iniciar. La latencia registrada es compatible con los 30 s, pero también incluye otras operaciones del cargador: no atribuir 30 s a recordfail sin observación contemporánea.
+
+El gestor de entornos GRUB devolvió un error de localización del dispositivo desde el ejecutor; la sonda lee la cabecera y una lista permitida de campos del bloque, sin escribirlo. No accedió a la vista nativa de ESP ni a cronología de vídeo del cargador. No deshabilitar la detección de arranque fallido ni recortar el margen de recuperación.
+
+## Próxima verificación, sujeta a ventana de Dirección
+
+- Para el cargador, contrastar varios arranques normales y un cronometraje externo de firmware/menú/transición al kernel, anotando si se tocó una tecla y si ya existía una señal de arranque fallido. No provocar un fallo deliberadamente ni simularlo editando grubenv. No confundir tiempo de espera del menú con renderizado, lectura del disco u otros pasos. No cambiar orden ni timeout sin causa demostrada.
+- El kernel Ubuntu oficial 7.0.0-48-generic ya está instalado y tiene entrada GRUB. Su config anuncia AMD P-State con valor por defecto 3 y no incorpora la línea Liquorix observada. Puede probarse como elección manual de un solo arranque, exclusivamente con ventana y autorización independientes, acceso físico y verificación previa de entrada Liquorix y recuperación. Esta comparación cambia varias políticas del kernel: sirve para diagnóstico, no atribuye causalidad aislada ni autoriza adoptar un nuevo kernel. Anotar AC, temperatura, perfil, cargas, techo real, driver, estados de seguridad, red, GPU, almacenamiento y servicios. Si el host no levanta funciones necesarias, volver a la entrada conocida. No cambiar el arranque por defecto.
+- Para separar variación de boost y límite de BIOS, comparar registros de frecuencia, temperatura y estado en ambos perfiles, sin habilitar eludir limitación térmica/energética: instantáneas de `scaling_max_freq` y `boost` no prueban frecuencia efectiva. Medir misma compilación corta y repetible, mediana y p95, sin carga de proyectos. No medir comparando batería deteriorada frente a CA. Si aún se requiere atribución, estudiar tablas ACPI y _PPC por vía nativa autorizada, sin escribir ACPI ni volcar datos sensibles al repositorio.
+
+## Reproducción segura y fuentes
+
+`LC_ALL=C python3 -B sonda-arranque-cpu.py` no requiere privilegios y limita los argumentos, el entorno GRUB y el estado del servicio a campos expresamente permitidos. La salida representa estado contemporáneo, no evidencia retrospectiva. No publicar los ficheros originales `grub.cfg`, logs o líneas completas de arranque. `python3 -B prueba-sonda-arranque-cpu.py` verifica el parser sobre datos sintéticos.
+
+- [CPUFreq de Linux y semántica de bios_limit](https://docs.kernel.org/admin-guide/pm/cpufreq.html)
+- [Controlador AMD P-State de Linux](https://docs.kernel.org/admin-guide/pm/amd-pstate.html)
+- [Parámetros kernel](https://docs.kernel.org/admin-guide/kernel-parameters.html)
+- [Bloque de entorno de GRUB](https://www.gnu.org/software/grub/manual/grub/html_node/Environment-block.html)
+- [systemd-analyze time](https://www.freedesktop.org/software/systemd/man/latest/systemd-analyze.html)
