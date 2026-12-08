@@ -1,0 +1,408 @@
+{
+  "bash": {
+    "archive_sha256": "698387b4d30a32672dc48d6af421a689dd7b9141d259638072d88c95245599cd",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "0c46d792d54c536be5ff7eb18eb95c70fccdb232",
+    "source_sha256": {
+      "src/grammar.json": "01c145953bb8cbe6eb0bb34ba7d268fde77b3c32c285e42bca1a31dd984ddfe7",
+      "src/node-types.json": "2d7f9bc99b7636c7dc8595c9f9e02143bca077fd53442730a5b8836015ff5d74",
+      "src/parser.c": "b9cff39a81cf3e6e06f2dc8d9610f49bb947bea08c54aaf880955e40e0e9c3d5",
+      "src/scanner.c": "cd589544f07eed1b9a12233c1dd6406a64ae874ee7db8a5b9407297896001202",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-bash"
+  },
+  "c": {
+    "archive_sha256": "b79cec7ba0b0133f7d1f406340b294466af514c3e1a042555ed0cc8d5cec5d29",
+    "files": [
+      "src/parser.c"
+    ],
+    "revision": "2a265d69a4caf57108a73ad2ed1e6922dd2f998c",
+    "source_sha256": {
+      "src/grammar.json": "f7d2ecbaa5ad235187f3adc2b9fcf8d5262d51165596854fc55e77bbe6016422",
+      "src/node-types.json": "d06d39f863fde97cf5b5019358539451c8d89148693db53e9d499ade731b22f5",
+      "src/parser.c": "5a44cd6746b323aaa79f57364ad4c24e5510782c55f1371599aad6090ec7c5c8",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-c"
+  },
+  "cmake": {
+    "archive_sha256": "161eabccdc713dab95c182f3785d0a4e0facd4b6b9b4e8cb109cf6a6b4d2945d",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "fe48221d4d9842d916d66b5e71ab3c6307ec28b3",
+    "source_sha256": {
+      "src/grammar.json": "b352c80a3ac40a58521b2bd3c893339da7dcc82615f0e04de52047bd3c01b340",
+      "src/node-types.json": "95fcfd39d36416a78177f6cc3072249c4dde8535a027224a0ba512f403d55ef0",
+      "src/parser.c": "28d983dae3a1ae33d7d522ec07c746e7c3736ec1639b689300fd5d9406dd6d9a",
+      "src/scanner.c": "94622ec5099b39c28f9cc5e59c282ae8b1f254427cd49b9046fe36e051f00f25",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+    },
+    "url": "https://github.com/uyha/tree-sitter-cmake"
+  },
+  "cpp": {
+    "archive_sha256": "8154b5b842b7a41f88ce6831738d6743af62e4c85598cf9d2f80384f0f356be0",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "e5cea0ec884c5c3d2d1e41a741a66ce13da4d945",
+    "source_sha256": {
+      "src/grammar.json": "f725fb04fe01d1bc094acdda46c7ed036762f7d6111e741d831a8e4a30b52a00",
+      "src/node-types.json": "a9f3699da0e345c5daa808abf5907433b89d1aaffc22cc91704b674e361521a8",
+      "src/parser.c": "6d5f0127f0e4280f286d4c5d7999a6928354b7127a093186bf0b49d3c5d44551",
+      "src/scanner.c": "cf60387d290271f4d2fb558d0569b2b9ef879cb72206a9df5cc73b0b1a4b20ff",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-cpp"
+  },
+  "css": {
+    "archive_sha256": "80b2dde17dec1a8f9dcf06beb0ca2e4f818922c02fd31e2fc718ca41b250af1b",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "6e327db434fec0ee90f006697782e43ec855adf5",
+    "source_sha256": {
+      "src/grammar.json": "1d9a6c98a0c3a7382966e85ad3d9f5718d258a82602e903d91a1cc5441b105a1",
+      "src/node-types.json": "7509ba4fff678e9ffdef67b504fb70837aa1d80424bb00b92f74b822c84c1768",
+      "src/parser.c": "098ef020df9c8a2ff3d1fbf0cefa9eb7dd8ef8fc135743c58f838ead498a696a",
+      "src/scanner.c": "a34f3852b345cdefce5912dbfe227318656703509b03cb990f889c05644cee7f",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-css"
+  },
+  "dockerfile": {
+    "archive_sha256": "0263fd719ce93ea663847a49b501052c2b93853e33ffc5e8ddca3a739d7db246",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "971acdd908568b4531b0ba28a445bf0bb720aba5",
+    "source_sha256": {
+      "src/grammar.json": "c7248d23cd9f143958eb25829a7447a864bf7751791ca56660354b04513b4ac8",
+      "src/node-types.json": "1a68d713a6d8f3ff10e25a674f7b5eb8083cd1851da64e4cd7bb73bd585e9497",
+      "src/parser.c": "4265eb2433dd67d270e4a901312d7050f686e6a45dca9e7879fdd2d49e7ed501",
+      "src/scanner.c": "1080c2eb2ac41f102974e009cb62f644d9d638dd2468d0a700674d07d346fde7",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/camdencheek/tree-sitter-dockerfile"
+  },
+  "html": {
+    "archive_sha256": "f66eff7a7a29fc26fffc675f71386d2457fe1f6fc414dddea7b2779d32eb0bb5",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "cbb91a0ff3621245e890d1c50cc811bffb77a26b",
+    "source_sha256": {
+      "src/grammar.json": "242c55ee874835b2d47288859878a0cf5dba50ffaae861a81d19fef6d010e227",
+      "src/node-types.json": "e04d0a6e667ee3773ceeb0751466ce314f29bafc9b1c7d2466414c39c3eda178",
+      "src/parser.c": "65768172733b3bbe461cbdc14ea928f00fbfcc51d8ac68f0a5c72071c6a0bbf1",
+      "src/scanner.c": "5c0a0567e010277b81fe63be0acd04f6b44c3ef3063ac01429b910c1d22f0dca",
+      "src/tag.h": "aaf1a10c8a2f685ef51a4aa6c01a2cbe166bff67eeccf6b9501a625b71f9ab70",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-html"
+  },
+  "javascript": {
+    "archive_sha256": "4a720a2da28221f9468783e27bea4c1ba0983f18847bc72eea3b8c70185f2698",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "6fbef40512dcd9f0a61ce03a4c9ae7597b36ab5c",
+    "source_sha256": {
+      "src/grammar.json": "f952064b8f29a084b6d879e8018a5c86b06efddc0e9f7c8951ae752832d41b05",
+      "src/node-types.json": "0d80ab597fcf1310efb9694d4276c407655d060b8bbab8f4ffda0223c43e94bf",
+      "src/parser.c": "1150721590eca3c7b6623c7dc3498184f3e22c5d895a08b4806ebf5804f817c3",
+      "src/scanner.c": "b3d3f64284d97bf80749c026862427782cf7ecc0b7dc094e6698ab311c9a42c7",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-javascript"
+  },
+  "json": {
+    "archive_sha256": "b6276cc85e113e3e752b208bcac6351cf4af69fde261606746ce35893c57cd6e",
+    "files": [
+      "src/parser.c"
+    ],
+    "revision": "46aa487b3ade14b7b05ef92507fdaa3915a662a3",
+    "source_sha256": {
+      "src/grammar.json": "6a823bbabc1bbf85f4d7bedfff359e1751011294ac670bd51788c9aff0d68637",
+      "src/node-types.json": "620b6f5d38676a97526e9d128972d4b156ddbdf6e130cd7e6b9c35e6823e943f",
+      "src/parser.c": "e8e1ff5df0d73e3b82574129724e68ef4fa0faf1b8c43dd3f5c1a84839f830ab",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-json"
+  },
+  "jsonc": {
+    "archive_sha256": "8627abda38132fd858ddb38ad903283f9197edd491d531316ff5993a1d9320ce",
+    "files": [
+      "src/parser.c"
+    ],
+    "revision": "02b01653c8a1c198ae7287d566efa86a135b30d5",
+    "source_sha256": {
+      "src/grammar.json": "1406d2b59231aba3b342c2f0882ab2ff1b73a294ef084386f52af533bfae71e3",
+      "src/node-types.json": "0acad127a782a5b6b4c681cadeb82eb39794ad3598f3731cc8774733c5a5d47b",
+      "src/parser.c": "de7fe9a64c23f5bc966862e7f0eed6234a5d073bdbfc350ce79b33d43aba2818",
+      "src/tree_sitter/parser.h": "05729ff0c43ba3aebd8429a71e13c25a5dc7944e0eb725438bc98fda44573285"
+    },
+    "url": "https://gitlab.com/WhyNotHugo/tree-sitter-jsonc.git"
+  },
+  "lua": {
+    "archive_sha256": "d202ba8ecc11b3494c22e186811c059d0023647df14a6013cc2d5c1112c6d34d",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "db16e76558122e834ee214c8dc755b4a3edc82a9",
+    "source_sha256": {
+      "src/grammar.json": "6bac9e552b89069270c935a2e5a2eba86bc3164a9dd09afa6faba1262ab3a666",
+      "src/node-types.json": "1d1f8e2cccfe179aecff1a05f294d1797c93e6ab68c402f3d3b76919ce57c4e6",
+      "src/parser.c": "f27bed6f236145bd89097a1d7fd26377c8202fc89e3f126ab4c8aef72849d99c",
+      "src/scanner.c": "35bbd630b5a7421d46d2e91185eeea09bf78565d44cb676b63ca20d0f1b54bbd",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+    },
+    "url": "https://github.com/MunifTanjim/tree-sitter-lua"
+  },
+  "make": {
+    "archive_sha256": "a1e078443fc36bfe562b40304c49e044d9230964dc82aba9e09b8cd7079ee3e0",
+    "files": [
+      "src/parser.c"
+    ],
+    "revision": "a4b9187417d6be349ee5fd4b6e77b4172c6827dd",
+    "source_sha256": {
+      "src/grammar.json": "a2aa0926cebc1151db5adde6f3257c9ff27abe3cc7012a90228e19596042c45f",
+      "src/node-types.json": "75aa792629a763ed0bd9f6776148c9940bef8f814d4cc264e9e92eef0b7da891",
+      "src/parser.c": "b23b20517dc874e1d3f760779e01e169072ca8ff11166c41e1348ecf5824e380",
+      "src/tree_sitter/parser.h": "c569eeb34b7ed816b3a0a43c4cb8c06b36a6ef1164bc82ebed5047284cd73036"
+    },
+    "url": "https://github.com/alemuller/tree-sitter-make"
+  },
+  "markdown": {
+    "archive_sha256": "4fa440823981567d2e486f4a1b85c16781adf983c066a22169cfcd7273c679b3",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "location": "tree-sitter-markdown",
+    "revision": "413285231ce8fa8b11e7074bbe265b48aa7277f9",
+    "source_sha256": {
+      "src/grammar.json": "a96d7cd418f0af885bdee8cbdef098879c1542e8895fe4f977e248b630011ce2",
+      "src/node-types.json": "bcc2ad6e70f10473fa5d4567a0f29379b7e9ba88d5ffcfe0d329dc33ffa7dd4e",
+      "src/parser.c": "6adb54da19b0b5aada9e5d14a4e91b7ce542f852fe7bf7e1b85753898cc34653",
+      "src/scanner.c": "17c35f96baf853f88ffa5b142617e10bd592828820a60827b6a1ec5eb32a1500",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+    },
+    "url": "https://github.com/MDeiml/tree-sitter-markdown"
+  },
+  "markdown_inline": {
+    "archive_sha256": "4fa440823981567d2e486f4a1b85c16781adf983c066a22169cfcd7273c679b3",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "location": "tree-sitter-markdown-inline",
+    "revision": "413285231ce8fa8b11e7074bbe265b48aa7277f9",
+    "source_sha256": {
+      "src/grammar.json": "4845724f73df627ea2da0383f3574978eb5d3c4d9c114b405a628c3aa558d31a",
+      "src/node-types.json": "701b6163dced608181dd633b4e548d8fe1520ae9ad40d7d584cb0c814c056a2c",
+      "src/parser.c": "02d9a3fe72eee6be234d1e27067f2c405f7e4d8ef6fc28bceb54ac1b16274823",
+      "src/scanner.c": "96f2aa2310e6e9de52f08d6e7b0ac9cd1fe70f35e0449deb726dfe687524cc55",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+    },
+    "url": "https://github.com/MDeiml/tree-sitter-markdown"
+  },
+  "python": {
+    "archive_sha256": "305ec775a502976af581ea63ffe39e1d6f1661719131db1204bb7182da386442",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "710796b8b877a970297106e5bbc8e2afa47f86ec",
+    "source_sha256": {
+      "src/grammar.json": "2e7096b9ea6df32da6766ffb4efc9b7ee9b843ef5c57456dca99b36c3c8e58e8",
+      "src/node-types.json": "7ff6914d278faf4254d923e1205b887f940cfb3db46a81eddbde01e782707ac3",
+      "src/parser.c": "5df63395433197cb65168e95f5ce705cb1dd4c12a11a85020755a5c4b8b55c21",
+      "src/scanner.c": "e5e9958cff80e077dc96faa59f7c001117804ace6dceacf9a6f5d55b1536171a",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-python"
+  },
+  "query": {
+    "archive_sha256": "64b6ec6ee7fef248a491db225519a42c10c1298c0ba2726d8cab688e9007cd18",
+    "files": [
+      "src/parser.c"
+    ],
+    "revision": "930202c2a80965a7a9ca018b5b2a08b25dfa7f12",
+    "source_sha256": {
+      "src/grammar.json": "501d5cf865d0712eaf7a925af237d49bade7d545d8fa10a7c9bcdc2fa4a138ec",
+      "src/node-types.json": "c72b72f8e42e1dd60a42203435b1f7f2e16f10f7b399901be842cddbb86c87b8",
+      "src/parser.c": "718b83790d618b6ca9785da65c85087a4849f6956d4511f8707b0f52240841d5",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+    },
+    "url": "https://github.com/nvim-treesitter/tree-sitter-query"
+  },
+  "sql": {
+    "archive_sha256": "e079bd953640974057e101390b99984b3e83d84e7ed61e950b0e220b5ac52aef",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "b9d109588d5b5ed986c857464830c2f0bef53f18",
+    "source_sha256": {
+      "src/grammar.json": "d2984254ca8cc7d42d3f4f290eec757f77eee032199c44b6497f5747bb39a46a",
+      "src/node-types.json": "c7fe1c53264a040fabc743ff2f0c2756ab1ad18d47b35037d7d4469210859409",
+      "src/parser.c": "8af16b91534c7b9a193cc181a06ec43aabd901993e3cecf614279a752fd06a46",
+      "src/scanner.c": "bf7350478ef2d0d59dbbaac8dbd22444d540e7954bbe47f68ae18cfca87aa84a",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/derekstride/tree-sitter-sql"
+  },
+  "toml": {
+    "archive_sha256": "feeb2e1cf531588cdcfb9c57292620151a08597f18a98dad26cc17fd4b544dcb",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "64b56832c2cffe41758f28e05c756a3a98d16f41",
+    "source_sha256": {
+      "src/grammar.json": "fe710cf103c58a843cadba4bc64f6bef1306c90421616ebce56c9120871e28db",
+      "src/node-types.json": "db9ba87309dd4b5a3fe107ddb20858f869cf40c199cad3ae9d99029240ccf419",
+      "src/parser.c": "1991a2608e6f0214e563fe5f762e8df72954dc69a3dd9a1e22ea8a870e4052c3",
+      "src/scanner.c": "b25ff3b5034f40046e9a041d1e9110aa46d081706bbd1b748b480701aa6f5bde",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter-grammars/tree-sitter-toml"
+  },
+  "tsx": {
+    "archive_sha256": "96ce4d1b513767d414bcca408efd9b49879162cceecdbed79a88e8ad2184f385",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "location": "tsx",
+    "revision": "75b3874edb2dc714fb1fd77a32013d0f8699989f",
+    "source_sha256": {
+      "src/grammar.json": "f98a7830b67be266c9e9effb673a5fc154ad6aa26f87f7c6d4a9191e09d8b357",
+      "src/node-types.json": "78b5789145286799a27a0a7ecc36cc1bcb151f94ec7fa631b248459867010c8c",
+      "src/parser.c": "1902cb53fa7ff5179df89b2eea863165e84c8cc866226419dc26921d8c055885",
+      "src/scanner.c": "d563cd30b2f39718c9ae4292795c5ce03a2ad01954ba3a86ef84c2781a736673",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-typescript"
+  },
+  "typescript": {
+    "archive_sha256": "96ce4d1b513767d414bcca408efd9b49879162cceecdbed79a88e8ad2184f385",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "location": "typescript",
+    "revision": "75b3874edb2dc714fb1fd77a32013d0f8699989f",
+    "source_sha256": {
+      "src/grammar.json": "99dc4b95424dff47c89acb50d5d3f25b081b07eaff43994b7881dccd4186b214",
+      "src/node-types.json": "c790a733fc756b54d4e54dceeb7d2d51e40d8b57136e70277753a75804cce3e3",
+      "src/parser.c": "74fe453edd70f4eae9af0a1050cbd7943d8971d59165b6aaebbaa0a0b716d1aa",
+      "src/scanner.c": "9125013b42cb888379d9be909f1d73dfb75a37626c2cdbf4122718a2b431a6d3",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter/tree-sitter-typescript"
+  },
+  "vim": {
+    "archive_sha256": "d8cfe9e74f1418ec219a37fef99f54b5f80e906971f7bba1e04d5711efbd5e80",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "11b688a1f0e97c0c4e3dbabf4a38016335f4d237",
+    "source_sha256": {
+      "src/grammar.json": "2bdf2171c801621d1353ad81ffeec67a5821a46a430f8807d24a41fb9bd820b5",
+      "src/keywords.h": "edb3dd156cc9d57a2dd7b8638a35d4149a8a6d72284beaadc0fc47546507e5cb",
+      "src/node-types.json": "573995eceb57b2fe12291b2480828c262d550050a9914af7e6458943b37d12f4",
+      "src/parser.c": "50e91c2b21ddca2e7cdc4c4ebdb0a96c6b55346a0fbbe45840b721551b620c55",
+      "src/scanner.c": "4e8c9b645cbd5beb750aa6a7a089822a2ad7d2e48580e82abeecc04d84216704",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+    },
+    "url": "https://github.com/neovim/tree-sitter-vim"
+  },
+  "vimdoc": {
+    "archive_sha256": "cc212eb2a7fd20ab1fa759d44aee823d010eb3e03d6ce424f62fbe700890cbca",
+    "files": [
+      "src/parser.c"
+    ],
+    "revision": "2694c3d27e2ca98a0ccde72f33887394300d524e",
+    "source_sha256": {
+      "src/grammar.json": "72bd77fd2746cd8390793bd7ff2457a377e4c06127302c219be6599632bd247b",
+      "src/node-types.json": "156ef285b3027fe4c011426f55ac5d671d35904ea15c88a832c03dce6ce93ce2",
+      "src/parser.c": "aecc23bdcef28c4550ab722525ccf8501c117a251bc5cc3dbb786585001fa289",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94",
+      "src/tree_sitter/parser.h": "11b654fbba7770b1c710cc14b169be2deb5d89c0f87233d4605037c26c1ff657"
+    },
+    "url": "https://github.com/neovim/tree-sitter-vimdoc"
+  },
+  "yaml": {
+    "archive_sha256": "14c4d868ea567b3dd3af7a2316c87d5e313ad85f61fba4ca7b09c619df33bf42",
+    "files": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "revision": "1805917414a9a8ba2473717fd69447277a175fae",
+    "source_sha256": {
+      "src/grammar.json": "38780a9d7621fcaef533dff5ec36b4f6aa16fd383f427084e9b023e0e6036e01",
+      "src/node-types.json": "d862d2c987402aedc64004ac6a2271d628d312d47b37549d0ea5b5afda0e1793",
+      "src/parser.c": "2a5e194b70cce476e5d696007aee076b8bef720dded0d56972844f420a2f80f2",
+      "src/scanner.c": "839cdec1525df4a46d3111b0ad6ae3417e8dd73ce2a3066540e0cd357fa6f7f2",
+      "src/schema.core.c": "b7c0cb5e4796efe4aaecb56404a77c27671788f03f0b0eb26dcf2da74119b013",
+      "src/schema.json.c": "a094beafe49716087de88be45ffbc2b3e54c08221283895acc3524277439f8ef",
+      "src/tree_sitter/alloc.h": "b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea",
+      "src/tree_sitter/array.h": "4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1",
+      "src/tree_sitter/parser.h": "a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a"
+    },
+    "url": "https://github.com/tree-sitter-grammars/tree-sitter-yaml"
+  }
+}

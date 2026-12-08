@@ -1,0 +1,41 @@
+## Binario
+/usr/bin/nvim
+fa6826447afabe3c74ecbc3501b63f93d98d3efa313f10a29613c089664f7809  /usr/bin/nvim
+neovim: /usr/bin/nvim
+paquete=neovim
+version=0.12.0~ubuntu1+git202611292043-da4355ab8f-793e58f65d-1924e89994~ubuntu24.04.1
+arquitectura=amd64
+fuente=neovim
+version-fuente=0.12.0~ubuntu1+git202611292043-da4355ab8f-793e58f65d-1924e89994~ubuntu24.04.1
+neovim:
+  Installed: 0.12.0~ubuntu1+git202611292043-da4355ab8f-793e58f65d-1924e89994~ubuntu24.04.1
+  Candidate: 0.12.0~ubuntu1+git202611292043-da4355ab8f-793e58f65d-1924e89994~ubuntu24.04.1
+  Version table:
+ *** 0.12.0~ubuntu1+git202611292043-da4355ab8f-793e58f65d-1924e89994~ubuntu24.04.1 500
+        500 https://ppa.launchpadcontent.net/neovim-ppa/unstable/ubuntu noble/main amd64 Packages
+        100 /var/lib/dpkg/status
+     0.9.5-6ubuntu2 500
+        500 http://es.archive.ubuntu.com/ubuntu noble/universe amd64 Packages
+NVIM v0.13.0-dev
+Build type: RelWithDebInfo
+LuaJIT 2.1.0-beta3
+Run "nvim -V1 -v" for more info
+
+## Herramientas
+Python 3.12.3
+v24.11.1
+11.6.2
+GNU gdb (Ubuntu 15.1-1ubuntu1~24.04.1) 15.1
+git version 2.43.0
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+    Build ID: d21a4f105b96c64bd519ef47377eaa34bb671ed2
+
+## Runtime
+neovim-runtime	0.12.0~ubuntu1+git202611292043-da4355ab8f-793e58f65d-1924e89994~ubuntu24.04.1
+
+## Binario estable separado
+NVIM v0.12.7
+Build type: Release
+LuaJIT 2.1.1774638290
+Run "nvim -V1 -v" for more info
+1061c17008e6a532da647502e3281034576e8597cda9ccf9d4d7b341e7cfd619  bin/nvim v0.12.7

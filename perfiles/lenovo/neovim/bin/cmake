@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+d=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export LD_LIBRARY_PATH="$d/usr/usr/lib/x86_64-linux-gnu"
+exec "$d/usr/usr/bin/cmake" "$@"
