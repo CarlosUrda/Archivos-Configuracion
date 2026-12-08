@@ -1,11 +1,12 @@
 local t = require('dev.tools')
 local trust=require('dev.trust')
-local ruff = t.dir .. '/python/bin/ruff'
+local platform=require('dev.platform')
+local ruff = t.dir .. (platform.windows and '/python/Scripts/ruff.exe' or '/python/bin/ruff')
 local prettier = { javascript=true, javascriptreact=true, typescript=true, typescriptreact=true,
   html=true, css=true, scss=true, json=true, jsonc=true, yaml=true, markdown=true }
 local function run(argv, options, timeout)
   if not t.available(argv) then error('No instalado: ' .. argv[1]) end
-  return vim.system(argv, options):wait(timeout or 10000)
+  return vim.system(assert(t.resolve(argv)), options):wait(timeout or 10000)
 end
 local function current_file()
   local ft, file = vim.bo.filetype, vim.api.nvim_buf_get_name(0)
@@ -48,7 +49,7 @@ local function report(title, items)
 end
 vim.api.nvim_create_user_command('LintFile',function()
   local ft,file,dir=current_file()
-  if ft=='sh' and vim.fn.executable('shellcheck')==1 then
+  if ft=='sh' and t.available({'shellcheck'}) then
     if vim.bo.modified then error('Guarda antes de analizar el archivo') end
     trust.require(0,{file,dir})
     local result=run({'shellcheck','--format=gcc',file},{cwd=dir,text=true})
@@ -72,11 +73,36 @@ vim.api.nvim_create_user_command('LintFile',function()
   end
   report('Ruff',items)
 end,{})
+if platform.windows then
+  vim.api.nvim_create_user_command('DevAhkValidate',function()
+    local ft,file,root=current_file()
+    if ft~='autohotkey' or vim.bo.modified then error('Guarda primero el archivo AutoHotkey v2') end
+    trust.require(0,{file,root})
+    local r=run({'AutoHotkey64','/ErrorStdOut','/Validate',file},{cwd=root,text=true})
+    vim.fn.setqflist({}, ' ', {title='AutoHotkey /Validate · salida '..r.code,
+      lines=vim.split((r.stdout or '')..(r.stderr or ''),'\n',{trimempty=true})})
+    vim.notify('AutoHotkey /Validate · salida '..r.code)
+  end,{})
+  vim.api.nvim_create_user_command('DevPsParse',function()
+    local ft,file,root=current_file()
+    if ft~='ps1' or vim.bo.modified then error('Guarda primero el archivo PowerShell') end
+    local shell=platform.shell()
+    if shell=='' then error('Falta Windows PowerShell del sistema') end
+    local env=vim.fn.environ()
+    env.NVIM_R2_PS_PARSE=file
+    trust.require(0,{file,root})
+    local parser=[[$tokens=$null; $errors=$null; $null=[System.Management.Automation.Language.Parser]::ParseFile($env:NVIM_R2_PS_PARSE,[ref]$tokens,[ref]$errors); foreach($e in $errors){[Console]::WriteLine($e.ToString())}; if($errors.Count){exit 1}]]
+    local r=vim.system({shell,'-NoLogo','-NoProfile','-NonInteractive','-Command',parser},{cwd=root,env=env,clear_env=true,text=true}):wait(10000)
+    vim.fn.setqflist({},' ',{title='PowerShell Parser · salida '..r.code,
+      lines=vim.split((r.stdout or '')..(r.stderr or ''),'\n',{trimempty=true})})
+    vim.notify('PowerShell Parser · salida '..r.code)
+  end,{})
+end
 local function execute(title, command, root, efm, env)
   assert(trust.require(0,root)==root,'Raíz cambiada antes de ejecutar')
   if not t.available(command) then error('No instalado: '..command[1]) end
   vim.notify(title..' en '..root)
-  vim.system(command,{cwd=root,text=true,env=env,clear_env=env~=nil},function(r)
+  vim.system(assert(t.resolve(command)),{cwd=root,text=true,env=env,clear_env=env~=nil},function(r)
     vim.schedule(function()
       local output=(r.stdout or '')..'\n'..(r.stderr or '')
       vim.fn.setqflist({},' ',{title=title..' · salida '..r.code,lines=vim.split(output,'\n',{plain=true}),efm=efm})
@@ -102,6 +128,7 @@ local pytest_configs={'pytest.toml','.pytest.toml','pytest.ini','.pytest.ini',
   'pyproject.toml','tox.ini','setup.cfg'}
 local pytest_runner=[=[
 from pathlib import Path
+import os
 import stat
 import sys
 import pytest
@@ -112,13 +139,65 @@ from _pytest.config.findpaths import load_config_dict_from_file
 
 root = Path(sys.argv[1])
 count = int(sys.argv[2])
-config = Path("/dev/null")
-if not stat.S_ISCHR(config.lstat().st_mode) or config.resolve() != config:
-    raise SystemExit("El fichero de configuración vacío de confianza no está disponible.")
+if sys.platform == "win32":
+    # Neutro creado por este Python aislado fuera de la raíz del proyecto.
+    # No se heredan TEMP/TMP de la raíz ni se utiliza NUL como configuración.
+    import tempfile
+    runtime = Path(os.environ["NEOR2_MUTABLE_DIR"])
+    attrs = runtime.lstat()
+    if not stat.S_ISDIR(attrs.st_mode) or runtime.resolve(strict=True) != runtime or (
+        getattr(attrs, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise SystemExit("Área privada de Pytest no acreditada.")
+    neutral = tempfile.TemporaryDirectory(dir=runtime)
+    config = Path(neutral.name) / "pytest.ini"
+    with config.open("xb") as file:
+        file.write(b"[pytest]\n")
+    root = root.resolve(strict=True)
+else:
+    config = Path("/dev/null")
+    if not stat.S_ISCHR(config.lstat().st_mode) or config.resolve() != config:
+        raise SystemExit("El fichero de configuración vacío de confianza no está disponible.")
+def attributes_safe(info):
+    return not getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+
+def not_reparse(path):
+    return attributes_safe(path.lstat())
+
+def regular_identity(info):
+    if (not stat.S_ISREG(info.st_mode) or not attributes_safe(info)
+            or getattr(info, "st_nlink", None) != 1
+            or not getattr(info, "st_ino", 0) or not getattr(info, "st_dev", 0)):
+        return None
+    return (info.st_dev, info.st_ino)
+
+def single_regular(path):
+    # lstat y fstat deben acreditar el mismo archivo regular, sin otro
+    # enlace. Se rechazan contadores/identidades desconocidos, incluso
+    # cuando resolve() y el nombre de la entrada no revelan el hardlink.
+    original = regular_identity(path.lstat())
+    if not original or path.resolve(strict=True) != path:
+        return False
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags)
+    try:
+        return original == regular_identity(os.fstat(fd)) == regular_identity(path.lstat())
+    finally:
+        os.close(fd)
+
+def checked_chain(path):
+    if sys.platform != "win32":
+        return True
+    while path != root:
+        if not path.is_relative_to(root) or not not_reparse(path):
+            return False
+        path = path.parent
+    return not_reparse(root)
+
 for candidate in map(Path, sys.argv[3:3+count]):
     # Revalidar inmediatamente antes de leer; los enlaces nunca se interpretan
     # como una configuración autorizada, ni siquiera si apuntan a la raíz.
-    if candidate.parent != root or candidate.resolve() != candidate or not stat.S_ISREG(candidate.lstat().st_mode):
+    if not checked_chain(candidate) or candidate.parent.resolve(strict=True) != root or not single_regular(candidate):
         raise SystemExit("Configuración pytest no acreditada: " + str(candidate))
     if load_config_dict_from_file(candidate) is not None:
         config = candidate
@@ -138,6 +217,7 @@ class ConftestBoundary:
 
         def admitted_directory(path):
             return (path.is_relative_to(root)
+                    and checked_chain(path)
                     and not any(path.is_relative_to(item) for item in excluded)
                     and path.resolve(strict=True) == path)
 
@@ -152,8 +232,7 @@ class ConftestBoundary:
         def guarded_import(path, *args, **kwargs):
             try:
                 allowed = (admitted_directory(path.parent)
-                           and stat.S_ISREG(path.lstat().st_mode)
-                           and path.resolve(strict=True) == path)
+                           and single_regular(path))
             except (OSError, RuntimeError) as error:
                 raise pytest.UsageError(f"No se pudo verificar conftest: {path}") from error
             if not allowed:
@@ -169,23 +248,25 @@ raise SystemExit(pytest.main(["-c", str(config), *args], plugins=[ConftestBounda
 local function pytest_env()
   local env=vim.fn.environ()
   for name in pairs(env) do
-    if vim.startswith(name,'PYTEST_') or vim.startswith(name,'PYTHON')
+    local upper=platform.windows and name:upper() or name
+    if vim.startswith(upper,'PYTEST_') or vim.startswith(upper,'PYTHON')
       or name=='__PYVENV_LAUNCHER__' then env[name]=nil end
   end
   -- No se instalan ni descubren plugins por entrada automática; los plugins
   -- explícitos de la configuración/conftest acreditados son intencionados.
   env.PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'
+  if platform.windows then env.NEOR2_MUTABLE_DIR=platform.runtime() end
   return env
 end
 vim.api.nvim_create_user_command('TestProject',function()
   local root,ctx=trust.require(0)
-  local py=root..'/.venv/bin/python'
+  local py=platform.venv(root..'/.venv')
   local local_env=vim.uv.fs_realpath(root..'/.venv')
   local pyreal=vim.uv.fs_realpath(py)
   -- Un venv convencional enlaza el binario de /usr/bin, pero la carpeta
   -- con las dependencias debe pertenecer al mismo proyecto autorizado.
   local system_ok=pyreal==vim.uv.fs_realpath('/usr/bin/python3')
-  if not local_env or not trust.is_trusted(0,local_env) or vim.fn.executable(py)~=1
+  if platform.windows or not local_env or not trust.is_trusted(0,local_env) or vim.fn.executable(py)~=1
       or not (system_ok or trust.is_trusted(0,py)) then py=t.python() end
   local configs={}
   for _, name in ipairs(pytest_configs) do
@@ -203,17 +284,17 @@ vim.api.nvim_create_user_command('TestProject',function()
     if conf.type~='file' then error('Conftest pytest no regular: '..conftest) end
     trust.require(0,conftest)
   end
-  local args={py,'-I','-c',pytest_runner,root,tostring(#configs)}
+  local args={py,'-I','-B','-c',pytest_runner,root,tostring(#configs)}
   vim.list_extend(args,configs)
   vim.list_extend(args,{'-q','--tb=short','--rootdir',root,'--confcutdir',root,
                         '--disable-plugin-autoload'})
-  for _,path in ipairs(trust.exclusions(ctx)) do args[#args+1]='--ignore='..path end
+  for _,path in ipairs(trust.exclusions(ctx,true)) do args[#args+1]='--ignore='..path end
   args[#args+1]=root
   execute('Pytest',args,root,'%f:%l: %m,%m',pytest_env())
 end,{})
 vim.api.nvim_create_user_command('MergeOpen',function(a)
   local root,ctx=trust.require(0,a.args)
-  local target=vim.startswith(a.args,'/') and a.args or (root..'/'..a.args)
+  local target=platform.is_absolute(a.args) and a.args or (root..'/'..a.args)
   local file=assert(trust.path(target))
   if file.root~=root then error('Ruta fuera del proyecto') end
   local stages={}

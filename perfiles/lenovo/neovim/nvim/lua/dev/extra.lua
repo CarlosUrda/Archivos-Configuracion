@@ -7,7 +7,9 @@ local function trusted(buf, targets)
 end
 
 local function tool(name)
-  local exe = require('dev.tools').dir .. '/bin/' .. name
+  local t=require('dev.tools')
+  local exe=require('dev.platform').windows and assert(t.resolve({name}),'No instalada: '..name)[1]
+    or t.dir .. '/bin/' .. name
   if vim.fn.executable(exe) ~= 1 then error('No está disponible la herramienta fijada: ' .. name) end
   return exe
 end
@@ -29,17 +31,33 @@ local function report(root, name, result)
   })
 end
 
+local function cmake_path(path)
+  local platform=require('dev.platform')
+  if platform.windows then return platform.real(platform.absolute(path)) end
+  return vim.uv.fs_realpath(path)
+end
+
 local function cmake_context(buf, configure)
   local root = trusted(buf)
   local source, build = root .. '/CMakeLists.txt', root .. '/.nvim-build'
   local cache = build .. '/CMakeCache.txt'
-  trusted(buf, { source, build, cache })
+  local platform=require('dev.platform')
+  local build_state, build_error, build_code = vim.uv.fs_lstat(build)
+  local targets = { source, build, cache }
+  -- Windows solo admite una hoja ausente verificada por su padre. Para una
+  -- configuración nueva, autoriza el hijo directo de la raíz, no una cadena
+  -- de directorios ausentes. CMake creará el hijo; se verificará al volver.
+  if platform.windows and configure and not build_state then
+    if build_code ~= 'ENOENT' then error('No se pudo verificar el directorio de compilación: '..tostring(build_error)) end
+    targets={source, build}
+  end
+  trusted(buf, targets)
   local st = vim.uv.fs_stat(source)
   if not st or st.type ~= 'file' then error('No hay CMakeLists.txt en la raíz autorizada') end
-  if vim.uv.fs_lstat(build) and vim.uv.fs_realpath(build) ~= build then
+  if build_state and (build_state.type ~= 'directory' or cmake_path(build) ~= build) then
     error('El directorio de compilación no es el directorio real esperado')
   end
-  if vim.uv.fs_lstat(cache) and vim.uv.fs_realpath(cache) ~= cache then
+  if vim.uv.fs_lstat(cache) and cmake_path(cache) ~= cache then
     error('La caché de CMake no es el archivo real esperado')
   end
   local installed_cache = vim.uv.fs_stat(cache)
@@ -52,6 +70,11 @@ local function cmake_context(buf, configure)
       generator = line:match('^CMAKE_GENERATOR:INTERNAL=(.*)$') or generator
       toolchain = line:match('^CMAKE_MAKE_PROGRAM:FILEPATH=(.*)$') or line:match('^CMAKE_MAKE_PROGRAM:UNINITIALIZED=(.*)$') or toolchain
     end
+    if platform.windows then
+      actual_source=actual_source and cmake_path(actual_source)
+      actual_build=actual_build and cmake_path(actual_build)
+      toolchain=toolchain and cmake_path(toolchain)
+    end
     if actual_source ~= root or actual_build ~= build or generator ~= 'Ninja' or toolchain ~= tool('ninja') then
       error('La caché de CMake no pertenece a esta raíz y a este directorio de compilación')
     end
@@ -61,12 +84,12 @@ local function cmake_context(buf, configure)
     local scan = assert(vim.uv.fs_scandir(build))
     if vim.uv.fs_scandir_next(scan) then error('El directorio de compilación no está vacío ni tiene caché validada') end
   end
-  return root, source, build, cache
+  return root, source, build, cache, targets
 end
 
 local function launch_cmake(action)
   local buf = vim.api.nvim_get_current_buf()
-  local root, source, build, cache = cmake_context(buf, action == 'configure')
+  local root, source, build, cache, targets = cmake_context(buf, action == 'configure')
   if busy[root] then error('Hay una operación CMake/CTest pendiente en esta raíz') end
   local commands = {
     configure = function() return { tool('cmake'), '-S', root, '-B', build, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Debug', '-DCMAKE_MAKE_PROGRAM:FILEPATH=' .. tool('ninja') } end,
@@ -74,11 +97,23 @@ local function launch_cmake(action)
     test = function() return { tool('ctest'), '--test-dir', build, '--output-on-failure', '--parallel', '1', '--no-tests=error' } end,
   }
   local argv = commands[action]()
-  if trusted(buf, { source, build, cache }) ~= root then error('Cambió la raíz antes del inicio') end
+  if action=='configure' and require('dev.platform').windows then
+    argv[#argv+1]='-DCMAKE_C_COMPILER:FILEPATH='..tool('clang')
+    argv[#argv+1]='-DCMAKE_CXX_COMPILER:FILEPATH='..tool('clang++')
+  end
+  local current, _, _, _, last_targets = cmake_context(buf, action == 'configure')
+  if current ~= root or #targets ~= #last_targets then error('Cambió la raíz o el destino antes del inicio') end
   busy[root] = true
   local ok, why = pcall(vim.system, argv, { cwd = root, text = true }, function(result)
     vim.schedule(function()
       busy[root] = nil
+      if action=='configure' and result.code==0 and require('dev.platform').windows then
+        local valid, verified = pcall(cmake_context, buf, false)
+        if not valid or verified ~= root then
+          result.stderr=(result.stderr or '')..'\nConfiguración devuelta por CMake fuera de contrato: '..tostring(verified)
+          result.code=1
+        end
+      end
       report(root, 'CMake/CTest ' .. action, result)
       vim.notify(('CMake/CTest %s · %s · salida %d · :copen'):format(action, root, result.code),
         result.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
@@ -95,12 +130,12 @@ local function sql_format()
   if vim.bo[buf].filetype ~= 'sql' then error('Este comando formatea solo buffers SQL') end
   local root, file = project_file(buf)
   local py = require('dev.tools').python()
-  if vim.fn.executable(py) ~= 1 then error('No está disponible el Python fijado') end
+  if not require('dev.tools').available({py}) then error('No está disponible el Python fijado') end
   local input = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
   if input:match('^%s*$') then return end
   local script = 'import sys,sqlparse; sys.stdout.write(sqlparse.format(sys.stdin.read(),reindent=True,keyword_case="upper"))'
   if trusted(buf, file) ~= root then error('Cambió la raíz antes del inicio') end
-  local result = vim.system({ py, '-I', '-c', script }, { cwd = root, stdin = input, text = true }):wait(5000)
+  local result = vim.system({ py, '-I', '-B', '-c', script }, { cwd = root, stdin = input, text = true }):wait(5000)
   if result.code ~= 0 or result.stdout == '' then error(('Formateo SQL fallido: %s'):format((result.stderr or ''):sub(1, 1500))) end
   local view = vim.fn.winsaveview()
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(result.stdout:gsub('\n$', ''), '\n', { plain = true }))

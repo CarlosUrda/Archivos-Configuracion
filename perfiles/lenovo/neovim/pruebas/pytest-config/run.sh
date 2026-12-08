@@ -5,7 +5,7 @@ d=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 dependencies=$(realpath "$1")
 python="$dependencies/data/nvim/tools/python/bin/python"
 test -x "$python"
-test "$("$python" -I -m pytest --version)" = 'pytest 9.2.0'
+test "$("$python" -I -B -m pytest --version)" = 'pytest 9.2.0'
 fixture="$2"
 mkdir -p "$fixture"/{ambient,local-conf,setup-conf,inherited,hidden-toml,hidden-ini,pyproject-conf,symlink}
 for p in local-conf setup-conf inherited hidden-toml hidden-ini pyproject-conf symlink; do
@@ -121,4 +121,17 @@ def test_boundaries(pytestconfig):
     assert not any("test_link/conftest.py" in name or "test_external/conftest.py" in name for name in plugins)
     Path("nested-scope.passed").touch()
 PY2
+# Hardlinks normales no se distinguen con resolve(). Se prueban incluso
+# fuera del directorio test* precargado y antes de interpretar el INI.
+for p in nested-hardlink config-hardlink collection-hardlink; do
+  mkdir -p "$fixture/$p/deep/another"
+  printf 'all:\n\t@true\n' >"$fixture/$p/Makefile"
+  printf 'source = True\n' >"$fixture/$p/source.py"
+  printf 'def test_local(): assert True\n' >"$fixture/$p/deep/another/test_local.py"
+done
+printf 'raise RuntimeError("conftest-hardlink fue ejecutado")\n' >"$fixture/ambient/hardlink-source.py"
+ln "$fixture/ambient/hardlink-source.py" "$fixture/nested-hardlink/deep/another/conftest.py"
+printf '[pytest]\naddopts = --no-acreditado\n' >"$fixture/ambient/hardlink-source.ini"
+ln "$fixture/ambient/hardlink-source.ini" "$fixture/config-hardlink/pytest.ini"
+ln "$fixture/ambient/hardlink-source.py" "$fixture/collection-hardlink/deep/another/test_externo.py"
 PYTEST_ADDOPTS="-c $fixture/pytest.ini" PYTEST_PLUGINS=ambient_plugin PYTHONPATH="$fixture/ambient"  XDG_CONFIG_HOME="$d" XDG_DATA_HOME="$dependencies/data" XDG_STATE_HOME="$fixture/state" XDG_CACHE_HOME="$fixture/cache"  NEO_PYTEST_FIXTURE="$fixture" timeout 60 "${NVIM_BIN:-nvim}" --headless -i NONE  "+lua local ok,e=pcall(dofile,[[$d/pruebas/pytest-config/verify.lua]]);if not ok then print(e);vim.cmd.cquit() end" '+qa!'

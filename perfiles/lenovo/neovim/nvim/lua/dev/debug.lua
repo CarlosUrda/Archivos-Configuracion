@@ -1,5 +1,6 @@
 local M = {}
 local trust=require('dev.trust')
+local platform=require('dev.platform')
 M.keys = {}
 for _, k in ipairs({
   {'<F5>','continue','Continuar / iniciar depuración'},
@@ -33,10 +34,19 @@ end
 function M.setup()
   local dap = require('dap')
   local py = require('dev.tools').python()
-  if vim.fn.executable(py) == 1 then
-    dap.adapters.python = { type='executable',command=py,args={'-m','debugpy.adapter'},options={initialize_timeout_sec=12} }
+  if require('dev.tools').resolve({py}) then
+    dap.adapters.python = { type='executable',command=py,args={'-B','-m','debugpy.adapter'},options={initialize_timeout_sec=12} }
+    if platform.windows then
+      local env={}
+      for k,v in pairs(platform.runtime_env()) do env[#env+1]=k..'='..v end
+      dap.adapters.python.args={'-I','-B','-m','debugpy.adapter'}
+      -- nvim-dap pasa este array directamente a uv.spawn; el launcher
+      -- debugpy lo hereda, incluso cuando él no invoca Python con -B.
+      dap.adapters.python.options.env=env
+    end
     dap.configurations.python = {{type='python',request='launch',name='Python: archivo actual',
       program='${file}', cwd='${workspaceFolder}', pythonPath=function()
+        if platform.windows then return py end
         local project=trust.require(0)
         local env=project..'/.venv'
         local exe=env..'/bin/python'
@@ -48,7 +58,7 @@ function M.setup()
         return '/usr/bin/python3'
       end}}
   end
-  if vim.fn.executable('gdb') == 1 then
+  if not platform.windows and vim.fn.executable('gdb') == 1 then
     local v = vim.system({'gdb','--version'},{text=true}):wait(1000)
     local major = tonumber((v.stdout or ''):match('(%d+)%.%d+'))
     if major and major >= 14 then
@@ -74,7 +84,9 @@ function M.install_guard(dap)
     targets[#targets+1]=config.program
     if type(config.pythonPath)=='string' and config.pythonPath~='/usr/bin/python3' then
       local real=vim.uv.fs_realpath(config.pythonPath)
-      if real~=vim.uv.fs_realpath('/usr/bin/python3') then targets[#targets+1]=config.pythonPath end
+      local fixed=require('dev.tools').python()
+      if not (platform.windows and config.pythonPath==fixed and require('dev.tools').available({fixed}))
+        and (platform.windows or real~=vim.uv.fs_realpath('/usr/bin/python3')) then targets[#targets+1]=config.pythonPath end
     end
     if type(config.runtimeExecutable)=='string' then
       -- Los perfiles de adaptadores locales pueden fijar un ejecutable del sistema
@@ -99,15 +111,25 @@ function M.install_guard(dap)
       end
     end
     c.cwd=c.cwd or root
-    if not vim.startswith(c.cwd,'/') then c.cwd=root..'/'..c.cwd end
-    if type(c.program)=='string' and not vim.startswith(c.program,'/') then c.program=root..'/'..c.program end
+    if not platform.is_absolute(c.cwd) then c.cwd=root..'/'..c.cwd end
+    if type(c.program)=='string' and not platform.is_absolute(c.program) then c.program=root..'/'..c.program end
     gate(c,ctx)
-    local cwd=assert(vim.uv.fs_realpath(c.cwd),'Directorio DAP inexistente')
-    local file=assert(vim.uv.fs_realpath(c.program),'Programa DAP inexistente')
+    local cwd=assert(platform.real(platform.absolute(c.cwd)),'Directorio DAP inexistente')
+    local file=assert(platform.real(platform.absolute(c.program)),'Programa DAP inexistente')
     if c.type=='gdb' and (not cwd:match('^[%w%._/+-]+$') or not file:match('^[%w%._/+-]+$')) then
       error('GDB 15 DAP requiere rutas sin espacios ni caracteres especiales')
     end
     c.cwd,c.program=cwd,file
+    if platform.windows and c.type=='python' then
+      -- Reducir la superficie del adapter: solo el intérprete del perfil
+      -- para depurado y launcher, sin alternativas desde el proyecto.
+      local fixed=require('dev.tools').python()
+      c.python=nil
+      c.pythonPath=fixed
+      c.debugLauncherPython=fixed
+      c.pythonArgs={'-B'}
+      c.env=platform.runtime_overrides()
+    end
     c._dev_origin=ctx.lexical
     c._dev_root=root
     c._dev_ino=ctx.ino

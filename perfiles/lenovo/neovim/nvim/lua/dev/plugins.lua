@@ -1,3 +1,4 @@
+local windows=require('dev.platform').windows
 local root = vim.fn.stdpath('data') .. '/lazy'
 if not vim.uv.fs_stat(root .. '/lazy.nvim/lua/lazy/init.lua') then
   vim.schedule(function() vim.notify('Plugins no instalados; consulta INSTALACION.md', vim.log.levels.WARN) end)
@@ -56,7 +57,10 @@ require('lazy').setup({
   spec('folke/which-key.nvim', {event='VeryLazy', opts={ preset='classic', icons={ mappings=false } }}),
   spec('mfussenegger/nvim-dap', { keys = require('dev.debug').keys, config = require('dev.debug').setup }),
 }, {root=root, install={missing=false}, checker={enabled=false}, change_detection={enabled=false},
-    rocks={enabled=false}, performance={rtp={disabled_plugins={'tohtml','tutor'}}} })
+    rocks={enabled=false}, pkg={enabled=not windows},
+    -- En Windows no se genera ni se carga Lua/bytecode ejecutable desde
+    -- estado y cache, que deliberadamente no pertenecen al sello.
+    performance={cache={enabled=not windows},rtp={disabled_plugins={'tohtml','tutor'}}} })
 -- Las gramáticas se provisionan explícitamente con el instalador, no en cada arranque.
 if vim.uv.fs_stat(root .. '/nvim-treesitter/queries') then
   vim.opt.rtp:prepend(root .. '/nvim-treesitter')

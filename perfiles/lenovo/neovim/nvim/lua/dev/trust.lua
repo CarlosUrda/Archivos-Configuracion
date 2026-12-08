@@ -3,19 +3,17 @@ local M = {}
 local uv = vim.uv
 local markers = { '.git', 'pyproject.toml', 'package.json', 'CMakeLists.txt', 'compile_commands.json',
                   'tsconfig.json', 'jsconfig.json', '.luarc.json', '.luarc.jsonc', 'taplo.toml', 'Makefile' }
-local function absolute(path, base)
-  if type(path) ~= 'string' or path == '' or path:find('\0', 1, true) or path:find('://', 1, true) then return end
-  if not vim.startswith(path, '/') then
-    if not base then return end
-    path = base .. '/' .. path
-  end
-  for part in path:gmatch('[^/]+') do if part == '..' then return end end
-  return vim.fs.normalize(path)
-end
+local platform = require('dev.platform')
+local absolute = platform.absolute
+local grants = {} -- Windows: memoria exclusiva de esta instancia, nunca disco.
 local function under(path, root)
   return path == root or vim.startswith(path, root .. '/')
 end
 local function real(path)
+  if platform.windows then
+    local ok, native = pcall(require, 'dev.windows_path')
+    return ok and native.leaf(path) or nil
+  end
   local r = uv.fs_realpath(path)
   if r then return r end
   -- Solo una hoja/rama ausente, nunca enlaces rotos ni componentes no-directorio.
@@ -30,11 +28,11 @@ end
 local function marker_root(start)
   local path = start
   local soft
-  while path and path ~= '/' do
+  while path and not platform.is_root(path) do
     for _, name in ipairs(markers) do
       local m = uv.fs_lstat(path .. '/' .. name)
       if m then
-        if m.type == 'link' or (m.type ~= 'file' and (name ~= '.git' or m.type ~= 'directory')) then return end
+        if m.type == 'link' or platform.windows and platform.real(path .. '/' .. name) == nil or (m.type ~= 'file' and (name ~= '.git' or m.type ~= 'directory')) then return end
         return path, name == '.git'
       end
     end
@@ -58,27 +56,36 @@ function M.path(path)
   end
   local lexical, git = marker_root(dir(path))
   local canonical, realgit = marker_root(dir(actual))
-  local root = lexical and uv.fs_realpath(lexical) or nil
-  if not root or root == '/' or root == uv.fs_realpath(vim.env.HOME) or root ~= canonical
+  local root = lexical and platform.real(lexical) or nil
+  local home
+  if platform.windows then
+    home=platform.home()
+    if not home then return end
+  else
+    home=uv.fs_realpath(vim.env.HOME)
+  end
+  if not root or platform.is_root(root) or root == home or root ~= canonical
       or git ~= realgit or not under(actual,root) then return end
   -- Un directorio enlazado puede exhibir los marcadores del destino a la
   -- búsqueda léxica; comprueba el dueño del directorio *anterior* a cada enlace.
-  local prefix=''
-  for segment in path:gmatch('[^/]+') do
-    local previous=prefix=='' and '/' or prefix
-    prefix=prefix..'/'..segment
-    local link=uv.fs_lstat(prefix)
-    if link and link.type=='link' then
-      local owner=marker_root(previous)
-      if owner then
-        local actual_owner=uv.fs_realpath(owner)
-        if actual_owner~=uv.fs_realpath(vim.env.HOME) and actual_owner~=root then return end
+  if not platform.windows then
+    local prefix=''
+    for segment in path:gmatch('[^/]+') do
+      local previous=prefix=='' and '/' or prefix
+      prefix=prefix..'/'..segment
+      local link=uv.fs_lstat(prefix)
+      if link and link.type=='link' then
+        local owner=marker_root(previous)
+        if owner then
+          local actual_owner=uv.fs_realpath(owner)
+          if actual_owner~=uv.fs_realpath(vim.env.HOME) and actual_owner~=root then return end
+        end
       end
     end
   end
-  local s = uv.fs_stat(root)
-  if not s or s.type ~= 'directory' then return end
-  return { root=root, file=actual, lexical=path, git=git, dev=s.dev, ino=s.ino }
+  local dev,ino=platform.identity(root)
+  if dev==nil or ino==nil then return end
+  return { root=root, file=actual, lexical=path, git=git, dev=dev, ino=ino }
 end
 
 function M.context(buf)
@@ -104,6 +111,10 @@ local function key(root)
   return vim.fn.sha256(root) .. '.json'
 end
 local function grant(ctx)
+  if platform.windows then
+    local g=grants[ctx.root]
+    return g and g.dev==ctx.dev and g.ino==ctx.ino or false
+  end
   local dir = store(false)
   if not dir then return false end
   local path = dir .. '/' .. key(ctx.root)
@@ -152,7 +163,7 @@ end
 local omitted={['.git']=true,['.venv']=true,['node_modules']=true,['__pycache__']=true,
   ['.cache']=true,['.pytest_cache']=true,['.tox']=true,['.mypy_cache']=true,['build']=true,
   ['dist']=true,['.cmake']=true}
-function M.exclusions(ctx)
+function M.exclusions(ctx, guard_files)
   local function check_root(d)
     local p,git=marker_root(d)
     return p==ctx.root and git==ctx.git
@@ -168,7 +179,15 @@ function M.exclusions(ctx)
       if seen>30000 then error('Árbol demasiado grande para una operación recursiva comprobada; acota el proyecto') end
       local path=dir..'/'..name
       if not kind then local st=uv.fs_lstat(path); kind=st and st.type end
-      if omitted[name] or kind=='link' or (kind=='directory' and not check_root(path)) then
+      local excluded_file=false
+      if guard_files and kind=='file' then
+        local info=uv.fs_lstat(path)
+        excluded_file=not info or info.type~='file'
+          or (platform.windows and platform.real(path)~=path)
+          or (not platform.windows and info.nlink~=1)
+      end
+      if excluded_file or omitted[name] or kind=='link' or (kind=='directory' and (not check_root(path)
+          or platform.windows and platform.real(path)~=path)) then
         roots[#roots+1]=path
       elseif kind=='directory' then
         scan(path)
@@ -181,6 +200,10 @@ function M.exclusions(ctx)
 end
 
 local function update(ctx, allow)
+  if platform.windows then
+    grants[ctx.root]=allow and {dev=ctx.dev,ino=ctx.ino} or nil
+    return
+  end
   local dir = assert(store(true),'Registro de confianza no disponible o permisos inseguros')
   -- Sin lectura-modificación-escritura global. Un archivo por raíz, cambio
   -- linealizable mediante rename; la última publicación para esa raíz prevalece.
@@ -225,7 +248,7 @@ local function revoke_live()
   end
 end
 function M.watch()
-  if watcher then return end
+  if watcher or platform.windows then return end
   local dir=store(true)
   if not dir then return end
   watcher=uv.new_fs_event()

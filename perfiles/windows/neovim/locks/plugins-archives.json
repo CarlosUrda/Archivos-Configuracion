@@ -1,0 +1,79 @@
+[
+  {
+    "repo": "folke/lazy.nvim",
+    "name": "lazy.nvim",
+    "commit": "306a05526ada86a7b30af95c5cc81ffba93fef97",
+    "url": "https://codeload.github.com/folke/lazy.nvim/zip/306a05526ada86a7b30af95c5cc81ffba93fef97",
+    "sha256": "c61a6fca180e6bd6b2ff5eaa215044b6735c898b9292812821bb90b0d67a1269"
+  },
+  {
+    "repo": "folke/tokyonight.nvim",
+    "name": "tokyonight.nvim",
+    "commit": "5da1b76e64daf4c5d410f06bcb6b9cb640da7dfd",
+    "url": "https://codeload.github.com/folke/tokyonight.nvim/zip/5da1b76e64daf4c5d410f06bcb6b9cb640da7dfd",
+    "sha256": "8f786a8e9a839a1b1cac54b5decb49ed15a392f6f8fbf819810d3800acc6eebc"
+  },
+  {
+    "repo": "lewis6991/gitsigns.nvim",
+    "name": "gitsigns.nvim",
+    "commit": "5813e4878748805f1518cee7abb50fd7205a3a48",
+    "url": "https://codeload.github.com/lewis6991/gitsigns.nvim/zip/5813e4878748805f1518cee7abb50fd7205a3a48",
+    "sha256": "7117048551dde7a567aac0140306f9ee1cbebce0bdcdbf60da8b3b8cfe430f21"
+  },
+  {
+    "repo": "nvim-lualine/lualine.nvim",
+    "name": "lualine.nvim",
+    "commit": "47f91c416daef12db467145e16bed5bbfe00add8",
+    "url": "https://codeload.github.com/nvim-lualine/lualine.nvim/zip/47f91c416daef12db467145e16bed5bbfe00add8",
+    "sha256": "16ec2c20174755d7f9f74d6049f60e27112b3086aec1d17a27f6c34f84b6eca5"
+  },
+  {
+    "repo": "nvim-tree/nvim-web-devicons",
+    "name": "nvim-web-devicons",
+    "commit": "6788013bb9cb784e606ada44206b0e755e4323d7",
+    "url": "https://codeload.github.com/nvim-tree/nvim-web-devicons/zip/6788013bb9cb784e606ada44206b0e755e4323d7",
+    "sha256": "86e4a10ad99c24c31bfb0178d92aa6f83902c83a6845c916159f8ee4f0c04f07"
+  },
+  {
+    "repo": "nvim-treesitter/nvim-treesitter",
+    "name": "nvim-treesitter",
+    "commit": "42fc28ba918343ebfd5565147a42a26580579482",
+    "url": "https://codeload.github.com/nvim-treesitter/nvim-treesitter/zip/42fc28ba918343ebfd5565147a42a26580579482",
+    "sha256": "8aeca57b5854cecdad137347f5a1f6db127f447565c2763eed0d39f2485c0750"
+  },
+  {
+    "repo": "nvim-lua/plenary.nvim",
+    "name": "plenary.nvim",
+    "commit": "74b06c6c75e4eeb3108ec01852001636d85a932b",
+    "url": "https://codeload.github.com/nvim-lua/plenary.nvim/zip/74b06c6c75e4eeb3108ec01852001636d85a932b",
+    "sha256": "b54d41e1ffa4109768805987db2d280f694c659a2b738638be808515cc5c799c"
+  },
+  {
+    "repo": "nvim-telescope/telescope.nvim",
+    "name": "telescope.nvim",
+    "commit": "1e1bab730218eaf97fce743be3f56e51075928ac",
+    "url": "https://codeload.github.com/nvim-telescope/telescope.nvim/zip/1e1bab730218eaf97fce743be3f56e51075928ac",
+    "sha256": "f775bb4222dd528048c6c7dab2083c65cf925614e6e27a3927e8347ac84b945f"
+  },
+  {
+    "repo": "mfussenegger/nvim-dap",
+    "name": "nvim-dap",
+    "commit": "cfa2d58f4537aca6ca83e2de1a0d9f1491121264",
+    "url": "https://codeload.github.com/mfussenegger/nvim-dap/zip/cfa2d58f4537aca6ca83e2de1a0d9f1491121264",
+    "sha256": "54c037a524c70b4cd70231f89829d7973d37dd89712c9ac96ee792ff9546203c"
+  },
+  {
+    "repo": "windwp/nvim-autopairs",
+    "name": "nvim-autopairs",
+    "commit": "3172f40c16563db871a58f20d205c710ad782311",
+    "url": "https://codeload.github.com/windwp/nvim-autopairs/zip/3172f40c16563db871a58f20d205c710ad782311",
+    "sha256": "fee1386843f0690f2837ecac38d750276a40d8c0e96e2a4aa917cb48046e4229"
+  },
+  {
+    "repo": "folke/which-key.nvim",
+    "name": "which-key.nvim",
+    "commit": "3aab2147e74890957785941f0c1ad87d0a44c15a",
+    "url": "https://codeload.github.com/folke/which-key.nvim/zip/3aab2147e74890957785941f0c1ad87d0a44c15a",
+    "sha256": "6ee6bec17e723ed3dc97fec5976f0bef8794ba6e451b8e401b9ab6e05d44c46f"
+  }
+]

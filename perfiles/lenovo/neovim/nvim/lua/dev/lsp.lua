@@ -1,9 +1,12 @@
 local t = require('dev.tools')
 local map = vim.keymap.set
+local platform = require('dev.platform')
 local configs = {
   clangd = {{ 'clangd', '--background-index=false', '-j=1', '--pch-storage=memory' }, {'c','cpp'}, {'compile_commands.json','compile_flags.txt','.clangd','Makefile','.git'}},
-  pylsp = {{t.python(), '-m', 'pylsp'}, {'python'}, {'pyproject.toml','setup.cfg','setup.py','.git'}},
+  pylsp = {{t.python(), '-B', '-m', 'pylsp'}, {'python'}, {'pyproject.toml','setup.cfg','setup.py','.git'}},
   ts_ls = {{'typescript-language-server','--stdio'}, {'javascript','javascriptreact','typescript','typescriptreact'}, {'tsconfig.json','jsconfig.json','package.json','.git'}},
+  ahk = {{'ahk-lsp'}, {'autohotkey'}, {'.git'}},
+  powershell = {{'powershell-lsp'}, {'ps1'}, {'.git'}},
   bashls = {{'bash-language-server','start'}, {'sh'}, {'.git'}},
   lua_ls = {{'lua-language-server'}, {'lua'}, {'.luarc.json','.luarc.jsonc','.git'}},
   markdown = {{'vscode-markdown-language-server','--stdio'}, {'markdown'}, {'.git'}},
@@ -12,7 +15,7 @@ local configs = {
   jsonls = {{'vscode-json-language-server','--stdio'}, {'json','jsonc'}, {'.git'}},
   yamlls = {{'yaml-language-server','--stdio'}, {'yaml'}, {'.git'}},
   taplo = {{'taplo','lsp','stdio'}, {'toml'}, {'taplo.toml','pyproject.toml','.git'}},
-  cmake = {{t.python(),'-c','from cmake_language_server.server import main; main()'}, {'cmake'}, {'CMakeLists.txt','.git'}},
+  cmake = {{t.python(),'-B','-c','from cmake_language_server.server import main; main()'}, {'cmake'}, {'CMakeLists.txt','.git'}},
 }
 local settings = {
   lua_ls = { Lua = { telemetry = { enable = false }, workspace = { checkThirdParty = false, maxPreload = 1000, preloadFileSize = 100 } } },
@@ -24,14 +27,20 @@ local settings = {
 }
 local trust=require('dev.trust')
 for name,cfg in pairs(configs) do
-  if t.available(cfg[1]) then
+  local command=not platform.windows and name~='ahk' and name~='powershell' and t.resolve(cfg[1])
+  if platform.windows or command then
     vim.lsp.config(name,{
       filetypes=cfg[2], settings=settings[name], single_file_support=false,
       _dev_authorized=true,
       cmd=function(dispatchers,config)
         local ctx=trust.assert_path(config.root_dir)
         assert(ctx.root==config.root_dir,'Raíz LSP cambió antes del arranque')
-        return vim.lsp.rpc.start(cfg[1],dispatchers,{cwd=ctx.root,detached=false})
+        local argv, env = command, nil
+        if platform.windows then
+          argv=assert(require('dev.windows_tools').for_lsp(cfg[1]),'Herramienta LSP no disponible')
+          env=platform.runtime_overrides()
+        end
+        return vim.lsp.rpc.start(argv,dispatchers,{cwd=ctx.root,detached=false,env=env})
       end,
       init_options=name=='ts_ls' and {maxTsServerMemory=384,disableAutomaticTypingAcquisition=true,
         tsserver={path=t.dir..'/npm/node_modules/typescript/lib/tsserver.js'}} or nil,
@@ -40,6 +49,7 @@ for name,cfg in pairs(configs) do
         local ctx=trust.context(buf)
         if ctx and trust.is_trusted(buf) and not ctx.file:find('/node_modules/',1,true)
           and not ctx.file:find('/.venv/',1,true) then
+          if platform.windows and not t.resolve(cfg[1]) then return end
           trust.watch()
           start(ctx.root)
         end
