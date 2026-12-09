@@ -14,7 +14,7 @@ struct fake {
     struct wl_display *display;
     struct wl_resource *output,*shell,*top,*buffer,*cb,*feedback;
     unsigned submitted;
-    bool configured,entered,hang;
+    bool configured,entered,hang,slow;
 };
 static void destroy(struct wl_client *c, struct wl_resource *r) {(void)c;wl_resource_destroy(r);}
 static void noop_xy(struct wl_client *c, struct wl_resource *r,int32_t x,int32_t y)
@@ -33,6 +33,43 @@ static void frame(struct wl_client *c, struct wl_resource *r,uint32_t id) {
     struct fake *f=wl_resource_get_user_data(r);
     f->cb=wl_resource_create(c,&wl_callback_interface,1,id);
     if (!f->cb) wl_client_post_no_memory(c);
+}
+struct later {
+    struct wl_listener destroyed;
+    struct wl_resource *feedback;
+    struct wl_event_source *timer;
+    struct timespec time;
+    bool discarded;
+};
+static void result_gone(struct wl_listener *listener,void *data) {
+    (void)data;
+    struct later *event=wl_container_of(listener,event,destroyed);
+    if (event->timer) wl_event_source_remove(event->timer);
+    free(event);
+}
+static int report_result(void *data) {
+    struct later *e=data;
+    if (e->discarded) wp_presentation_feedback_send_discarded(e->feedback);
+    else wp_presentation_feedback_send_presented(e->feedback,
+        (uint32_t)((uint64_t)e->time.tv_sec>>32),(uint32_t)e->time.tv_sec,(uint32_t)e->time.tv_nsec,
+        6060606,0,0,WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
+    wl_resource_destroy(e->feedback);
+    return 0;
+}
+static void schedule_result(struct fake *f, struct wl_client *c, struct timespec now) {
+    struct later *e=calloc(1,sizeof(*e));
+    if (!e) {wl_client_post_no_memory(c);return;}
+    e->feedback=f->feedback;
+    e->time=now;
+    e->discarded=++f->submitted==3;
+    e->destroyed.notify=result_gone;
+    wl_resource_add_destroy_listener(e->feedback,&e->destroyed);
+    f->feedback=NULL;
+    if (!f->slow) {report_result(e);return;}
+    e->timer=wl_event_loop_add_timer(wl_display_get_event_loop(f->display),report_result,e);
+    /* Intentional early discard: completion can arrive out of submit order. */
+    if (!e->timer || wl_event_source_timer_update(e->timer,e->discarded?1:55)<0)
+        wl_client_post_implementation_error(c,"fixture cannot schedule feedback");
 }
 static void commit(struct wl_client *c,struct wl_resource *r) {
     struct fake *f=wl_resource_get_user_data(r);
@@ -57,14 +94,7 @@ static void commit(struct wl_client *c,struct wl_resource *r) {
         wl_callback_send_done(f->cb,(uint32_t)(now.tv_nsec/1000000));
         wl_resource_destroy(f->cb);f->cb=NULL;
     }
-    if (f->feedback && !f->hang) {
-        f->submitted++;
-        if (f->submitted==3) wp_presentation_feedback_send_discarded(f->feedback);
-        else wp_presentation_feedback_send_presented(f->feedback,
-            (uint32_t)((uint64_t)now.tv_sec>>32),(uint32_t)now.tv_sec,(uint32_t)now.tv_nsec,
-            6060606,0,0,WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
-        wl_resource_destroy(f->feedback);f->feedback=NULL;
-    }
+    if (f->feedback && !f->hang) schedule_result(f,c,now);
     wl_buffer_send_release(f->buffer);f->buffer=NULL;
 }
 static const struct wl_surface_interface surface={
@@ -132,8 +162,10 @@ static void bind_present(struct wl_client *c,void *data,uint32_t version,uint32_
     wp_presentation_send_clock_id(r,CLOCK_MONOTONIC);
 }
 int main(int argc,char **argv) {
-    if (argc>2 || (argc==2 && strcmp(argv[1],"hang")!=0)) return 2;
-    struct fake f={.display=wl_display_create(),.hang=argc==2};
+    if (argc>2 || (argc==2 && strcmp(argv[1],"hang") && strcmp(argv[1],"slow"))) return 2;
+    struct fake f={.display=wl_display_create(),
+                   .hang=argc==2 && !strcmp(argv[1],"hang"),
+                   .slow=argc==2 && !strcmp(argv[1],"slow")};
     if (!f.display) return 2;
     if (!wl_global_create(f.display,&wl_compositor_interface,4,&f,bind_compositor)
         || !wl_global_create(f.display,&wl_output_interface,4,&f,bind_output)

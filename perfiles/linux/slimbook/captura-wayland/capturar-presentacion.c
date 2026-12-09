@@ -17,7 +17,7 @@
 #include "xdg-shell-client-protocol.h"
 
 enum { WIDTH=320, HEIGHT=180, STRIDE=WIDTH*4, BYTES=HEIGHT*STRIDE,
-       OUTPUTS=16, SAMPLES=20000, NS_PER_MS=1000000 };
+       OUTPUTS=16, SAMPLES=20000, PENDING_LIMIT=3, NS_PER_MS=1000000 };
 #define NS_PER_SEC UINT64_C(1000000000)
 #define SESSION_TIMEOUT_MS 5000
 #define RESULT_TIMEOUT_MS 3000
@@ -36,6 +36,12 @@ struct row {
     uint32_t refresh, flags, outputs;
     bool discarded;
 };
+struct app;
+struct pending {
+    struct app *app;
+    struct wp_presentation_feedback *obj;
+    uint32_t index;
+};
 struct app {
     struct wl_display *display;
     struct wl_registry *registry;
@@ -48,18 +54,18 @@ struct app {
     struct xdg_toplevel *toplevel;
     struct wl_callback *frame;
     struct wl_callback *sync;
-    struct wp_presentation_feedback *feedback;
+    struct pending pending[PENDING_LIMIT];
     struct output output[OUTPUTS];
     struct slot slots[2];
     struct row rows[SAMPLES];
     uint32_t noutputs, nrows, compositor_id, shm_id, wm_id, presentation_id;
     uint32_t entered;
-    unsigned countdown, elapsed_seconds;
+    unsigned countdown, elapsed_seconds, n_pending, peak_pending, pending_limit;
     const char *wanted;
     int presentation_clock;
     uint64_t epoch, latest_sample;
     void *mapping;
-    bool configured, closed, fixed, xrgb, have_clock, synced, failed, capturing;
+    bool configured, closed, by_frame, pacing_selected, fixed, xrgb, have_clock, synced, failed, capturing;
 };
 
 static volatile sig_atomic_t stopped;
@@ -197,21 +203,26 @@ static void feedback_output(void *p, struct wp_presentation_feedback *feedback, 
     /* Attribution is limited to the exact surface's enter/leave membership;
        KWin 6.6.7 may not provide sync_output. A contradictory report is unknown. */
     (void)feedback;
-    struct app *a=p;
-    struct row *r=&a->rows[a->nrows];
+    struct pending *pending=p;
+    struct app *a=pending->app;
+    struct row *r=&a->rows[pending->index];
     struct output *out=find_out(a,o);
     if (!out || !(r->outputs & (1u<<(unsigned)(out-a->output)))) r->outputs=0;
 }
-static void feedback_finish(struct app *a, struct wp_presentation_feedback *f) {
-    if (a->rows[a->nrows].epoch!=a->epoch) a->rows[a->nrows].outputs=0;
+static void feedback_finish(struct pending *pending, struct wp_presentation_feedback *f) {
+    struct app *a=pending->app;
+    struct row *r=&a->rows[pending->index];
+    if (r->epoch!=a->epoch) r->outputs=0;
     wp_presentation_feedback_destroy(f);
-    a->feedback=NULL; a->nrows++;
+    pending->obj=NULL;
+    a->n_pending--;
 }
 static void feedback_presented(void *p, struct wp_presentation_feedback *f,
                                uint32_t hi, uint32_t lo, uint32_t nsec, uint32_t refresh,
                                uint32_t seq_hi, uint32_t seq_lo, uint32_t flags) {
-    struct app *a=p;
-    struct row *r=&a->rows[a->nrows];
+    struct pending *pending=p;
+    struct app *a=pending->app;
+    struct row *r=&a->rows[pending->index];
     uint64_t sec=((uint64_t)hi<<32)|lo;
     if (nsec>=NS_PER_SEC || sec>(UINT64_MAX-nsec)/NS_PER_SEC) a->failed=true;
     else {
@@ -221,11 +232,12 @@ static void feedback_presented(void *p, struct wp_presentation_feedback *f,
     r->refresh=refresh;r->flags=flags;r->seq=((uint64_t)seq_hi<<32)|seq_lo;
     /* Pinned protocol recognizes four flags; don't silently drop extensions. */
     if (flags & ~UINT32_C(0x0f)) a->failed=true;
-    feedback_finish(a,f);
+    feedback_finish(pending,f);
 }
 static void feedback_discarded(void *p, struct wp_presentation_feedback *f) {
-    struct app *a=p;
-    a->rows[a->nrows].discarded=true; feedback_finish(a,f);
+    struct pending *pending=p;
+    pending->app->rows[pending->index].discarded=true;
+    feedback_finish(pending,f);
 }
 static const struct wp_presentation_feedback_listener feedback_events={
     .sync_output=feedback_output,.presented=feedback_presented,.discarded=feedback_discarded
@@ -295,14 +307,22 @@ static struct slot *free_slot(struct app *a) {
 }
 static bool draw(struct app *a, bool measure) {
     struct slot *s=free_slot(a);
-    if (!s || a->feedback || a->frame || a->nrows>=SAMPLES) return false;
+    if (!s || a->n_pending>=a->pending_limit || a->frame || a->nrows>=SAMPLES) return false;
     uint32_t color=(a->nrows%2)?0xff557765:0xff354954;
     for (unsigned i=0;i<WIDTH*HEIGHT;i++) s->pixels[i]=color;
     a->frame=wl_surface_frame(a->surface);
     if (!a->frame || wl_callback_add_listener(a->frame,&frame_events,a)<0) return false;
     if (measure) {
-        a->feedback=wp_presentation_feedback(a->presentation,a->surface);
-        if (!a->feedback || wp_presentation_feedback_add_listener(a->feedback,&feedback_events,a)<0) return false;
+        struct pending *entry=NULL;
+        for (size_t i=0;i<PENDING_LIMIT;i++)
+            if (!a->pending[i].obj) {entry=&a->pending[i];break;}
+        if (!entry) return false;
+        entry->app=a; entry->index=a->nrows;
+        entry->obj=wp_presentation_feedback(a->presentation,a->surface);
+        if (!entry->obj || wp_presentation_feedback_add_listener(entry->obj,&feedback_events,entry)<0)
+            return false;
+        a->n_pending++;
+        if (a->n_pending>a->peak_pending) a->peak_pending=a->n_pending;
         struct row *r=&a->rows[a->nrows];
         r->epoch=a->epoch;r->outputs=a->entered;
     }
@@ -313,6 +333,7 @@ static bool draw(struct app *a, bool measure) {
         a->rows[a->nrows].submit=ns(a->presentation_clock);
         a->latest_sample=a->rows[a->nrows].submit;
         if (a->latest_sample==UINT64_MAX) return false;
+        a->nrows++;
     }
     wl_surface_commit(a->surface);
     int flush=wl_display_flush(a->display);
@@ -360,8 +381,11 @@ static bool emit(struct app *a, size_t target) {
         if (!a->rows[i].discarded && a->rows[i].outputs==(1u<<target)) attributable++;
     if (!attributable) return false;
     printf("{\"schema\":1,\"output\":\"OBJETIVO\",\"nominal_millihz\":%"PRId32
-           ",\"fixed_refresh\":%s,\"submit_clock_matches\":true}\n",
+           ",\"fixed_refresh\":%s,\"submit_clock_matches\":true",
            a->output[target].mhz,a->fixed?"true":"false");
+    if (a->pacing_selected) printf(",\"pacing\":\"%s\",\"max_pending_feedbacks\":%u",
+                                   a->by_frame?"frame":"feedback",a->peak_pending);
+    puts("}");
     for (uint32_t i=0;i<a->nrows;i++) if (!emit_row(&a->rows[i],i+1,target)) return false;
     return fflush(stdout)==0 && !ferror(stdout);
 }
@@ -399,16 +423,20 @@ static bool run(struct app *a) {
     a->capturing=true;
     uint64_t end=deadline(a->elapsed_seconds*1000u), last_progress=ns(CLOCK_MONOTONIC);
     while (ns(CLOCK_MONOTONIC)<end) {
-        if (!a->frame && !a->feedback && free_slot(a)) {
+        if (!a->frame && a->n_pending<a->pending_limit && free_slot(a)) {
             if (!draw(a,true)) return false;
             last_progress=a->latest_sample;
         }
         uint64_t guard=last_progress+(uint64_t)RESULT_TIMEOUT_MS*NS_PER_MS;
+        for (size_t j=0;j<PENDING_LIMIT;j++) if (a->pending[j].obj) {
+            uint64_t bound=a->rows[a->pending[j].index].submit+(uint64_t)RESULT_TIMEOUT_MS*NS_PER_MS;
+            if (bound<guard) guard=bound;
+        }
         if (ns(CLOCK_MONOTONIC)>=guard) return false;
         if (dispatch_until_event(a,guard<end?guard:end)<0) return false;
     }
     uint64_t drain=deadline(RESULT_TIMEOUT_MS);
-    while (a->feedback) {
+    while (a->n_pending) {
         if (ns(CLOCK_MONOTONIC)>=drain || dispatch_until_event(a,drain)<=0) return false;
     }
     if (a->failed || a->closed || stopped || a->output[target].mhz<10000
@@ -428,7 +456,8 @@ static bool number(const char *text, unsigned min, unsigned max, unsigned *out) 
 }
 static void cleanup(struct app *a) {
     if (a->display) {
-        if (a->feedback) wp_presentation_feedback_destroy(a->feedback);
+        for (size_t i=0;i<PENDING_LIMIT;i++) if (a->pending[i].obj)
+            wp_presentation_feedback_destroy(a->pending[i].obj);
         if (a->frame) wl_callback_destroy(a->frame);
         if (a->sync) wl_callback_destroy(a->sync);
         if (a->toplevel) xdg_toplevel_destroy(a->toplevel);
@@ -446,7 +475,7 @@ static void cleanup(struct app *a) {
     if (a->mapping && a->mapping!=MAP_FAILED) munmap(a->mapping,2*BYTES);
 }
 static void usage(FILE *stream) {
-    fprintf(stream,"Uso: capturar-presentacion --salida CONECTOR --segundos 1..15 --espera 1..30 [--frecuencia-fija-verificada]\n");
+    fprintf(stream,"Uso: capturar-presentacion --salida CONECTOR --segundos 1..15 --espera 1..30 [--frecuencia-fija-verificada] [--ritmo feedback|frame]\n");
 }
 int main(int argc, char **argv) {
     if (argc==2 && !strcmp(argv[1],"--help")) {usage(stdout);return 0;}
@@ -455,6 +484,12 @@ int main(int argc, char **argv) {
     bool fail=false;
     for (int i=1;i<argc&&!fail;i++) {
         if (!strcmp(argv[i],"--frecuencia-fija-verificada") && !a->fixed) a->fixed=true;
+        else if (!strcmp(argv[i],"--ritmo") && !a->pacing_selected && i+1<argc) {
+            const char *mode=argv[++i];
+            a->pacing_selected=true;
+            a->by_frame=!strcmp(mode,"frame");
+            if (!a->by_frame && strcmp(mode,"feedback")) fail=true;
+        }
         else if (!strcmp(argv[i],"--salida") && !a->wanted && i+1<argc) a->wanted=argv[++i];
         else if (!strcmp(argv[i],"--segundos") && !a->elapsed_seconds && i+1<argc)
             fail=!number(argv[++i],1,15,&a->elapsed_seconds);
@@ -464,6 +499,7 @@ int main(int argc, char **argv) {
     }
     if (fail || !a->wanted || !*a->wanted || strlen(a->wanted)>64
         || !a->elapsed_seconds || !a->countdown) {usage(stderr); free(a);return 2;}
+    a->pending_limit=a->by_frame?PENDING_LIMIT:1;
     struct sigaction action={.sa_handler=handle_stop};
     sigemptyset(&action.sa_mask);
     if (sigaction(SIGINT,&action,NULL)<0 || sigaction(SIGTERM,&action,NULL)<0

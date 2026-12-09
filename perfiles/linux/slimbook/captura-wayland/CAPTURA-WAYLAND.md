@@ -82,9 +82,10 @@ indicador de cadencia nominal tardía. Si se ha constatado la frecuencia
 fija del ensayo, no solo el modo nominal, puede añadirse
 `--frecuencia-fija-verificada`. Los conectores no se incluyen en el JSONL.
 
-El cliente usa dos búferes XRGB8888 reutilizables y mantiene a lo sumo
-un feedback pendiente; espera callback de frame y feedback antes del
-siguiente envío. Esto mide la cadencia efectiva **de ese cliente controlado**,
+En el modo original, el cliente usa dos búferes XRGB8888 reutilizables
+y mantiene a lo sumo un feedback pendiente; espera callback de frame y
+feedback antes del siguiente envío. La variante experimental explícita
+se documenta en [RITMO-Y-PANTALLAS.md](RITMO-Y-PANTALLAS.md). Esto mide la cadencia efectiva **de ese cliente controlado**,
 no el máximo renderizado de KWin; el cliente puede limitarla. El timestamp
 de envío se toma en `CLOCK_MONOTONIC` inmediatamente antes de encolar el
 commit, seguido de flush; si el flush de un commit medido no es inmediato,
@@ -106,3 +107,7 @@ La latencia medida es envío→presentación del búfer, no entrada→fotones.
 Validación del ensamblado con [el analizador de la PR #11](https://github.com/CarlosUrda/Archivos-Configuracion/pull/11).
 El ejecutable no depende de la PR #11 en tiempo de ejecución; la prueba integral requiere ese analizador.
 Véase también la [observación pasiva de KWin y plan de ensayos](KWIN-ESTADO-Y-ENSAYOS.md).
+
+Ver [KWin, estado y ensayos](KWIN-ESTADO-Y-ENSAYOS.md). El analizador original
+sigue siendo válido para trazas sin etiqueta; ambos modos explícitos requieren
+[el analizador actualizado de la PR #16](https://github.com/CarlosUrda/Archivos-Configuracion/pull/16).
