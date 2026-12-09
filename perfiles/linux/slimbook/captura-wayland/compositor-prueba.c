@@ -1,0 +1,148 @@
+/* SPDX-License-Identifier: MIT */
+/* Test fixture, not a compositor for normal use. One private client/socket. */
+#define _POSIX_C_SOURCE 200809L
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <wayland-server.h>
+#include "presentation-time-server-protocol.h"
+#include "xdg-shell-server-protocol.h"
+
+struct fake {
+    struct wl_display *display;
+    struct wl_resource *output,*shell,*top,*buffer,*cb,*feedback;
+    unsigned submitted;
+    bool configured,entered,hang;
+};
+static void destroy(struct wl_client *c, struct wl_resource *r) {(void)c;wl_resource_destroy(r);}
+static void noop_xy(struct wl_client *c, struct wl_resource *r,int32_t x,int32_t y)
+{(void)c;(void)r;(void)x;(void)y;}
+static void noop_box(struct wl_client *c, struct wl_resource *r,int32_t x,int32_t y,int32_t w,int32_t h)
+{(void)c;(void)r;(void)x;(void)y;(void)w;(void)h;}
+static void noop_text(struct wl_client *c, struct wl_resource *r,const char *s)
+{(void)c;(void)r;(void)s;}
+static void ack(struct wl_client *c, struct wl_resource *r,uint32_t serial)
+{(void)c;(void)r;(void)serial;}
+static void attach(struct wl_client *c, struct wl_resource *r,struct wl_resource *b,int32_t x,int32_t y) {
+    (void)c;(void)x;(void)y;
+    ((struct fake *)wl_resource_get_user_data(r))->buffer=b;
+}
+static void frame(struct wl_client *c, struct wl_resource *r,uint32_t id) {
+    struct fake *f=wl_resource_get_user_data(r);
+    f->cb=wl_resource_create(c,&wl_callback_interface,1,id);
+    if (!f->cb) wl_client_post_no_memory(c);
+}
+static void commit(struct wl_client *c,struct wl_resource *r) {
+    struct fake *f=wl_resource_get_user_data(r);
+    if (!f->configured) {
+        struct wl_array states;wl_array_init(&states);
+        xdg_toplevel_send_configure(f->top,320,180,&states);
+        xdg_surface_send_configure(f->shell,wl_display_next_serial(f->display));
+        wl_array_release(&states);f->configured=true;return;
+    }
+    if (!f->buffer) return;
+    struct wl_shm_buffer *b=wl_shm_buffer_get(f->buffer);
+    if (!b || wl_shm_buffer_get_width(b)!=320 || wl_shm_buffer_get_height(b)!=180
+          || wl_shm_buffer_get_format(b)!=WL_SHM_FORMAT_XRGB8888) {
+        wl_client_post_implementation_error(c,"unexpected synthetic buffer");return;
+    }
+    if (!f->entered) {wl_surface_send_enter(r,f->output);f->entered=true;}
+    struct timespec delay={.tv_nsec=16*1000*1000};
+    nanosleep(&delay,NULL);
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC,&now)<0) abort();
+    if (f->cb) {
+        wl_callback_send_done(f->cb,(uint32_t)(now.tv_nsec/1000000));
+        wl_resource_destroy(f->cb);f->cb=NULL;
+    }
+    if (f->feedback && !f->hang) {
+        f->submitted++;
+        if (f->submitted==3) wp_presentation_feedback_send_discarded(f->feedback);
+        else wp_presentation_feedback_send_presented(f->feedback,
+            (uint32_t)((uint64_t)now.tv_sec>>32),(uint32_t)now.tv_sec,(uint32_t)now.tv_nsec,
+            6060606,0,0,WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
+        wl_resource_destroy(f->feedback);f->feedback=NULL;
+    }
+    wl_buffer_send_release(f->buffer);f->buffer=NULL;
+}
+static const struct wl_surface_interface surface={
+    .destroy=destroy,.attach=attach,.frame=frame,.commit=commit,.damage_buffer=noop_box
+};
+static void create_surface(struct wl_client *c, struct wl_resource *r,uint32_t id) {
+    struct wl_resource *s=wl_resource_create(c,&wl_surface_interface,4,id);
+    if (!s) {wl_client_post_no_memory(c);return;}
+    wl_resource_set_implementation(s,&surface,wl_resource_get_user_data(r),NULL);
+}
+static const struct wl_compositor_interface compositor={.create_surface=create_surface};
+static void bind_compositor(struct wl_client *c,void *data,uint32_t version,uint32_t id) {
+    struct wl_resource *r=wl_resource_create(c,&wl_compositor_interface,version,id);
+    if (!r) {wl_client_post_no_memory(c);return;}
+    wl_resource_set_implementation(r,&compositor,data,NULL);
+}
+static const struct wl_output_interface output={.release=destroy};
+static void bind_output(struct wl_client *c,void *data,uint32_t version,uint32_t id) {
+    struct fake *f=data;
+    struct wl_resource *r=wl_resource_create(c,&wl_output_interface,version,id);
+    if (!r) {wl_client_post_no_memory(c);return;}
+    f->output=r;wl_resource_set_implementation(r,&output,data,NULL);
+    wl_output_send_geometry(r,0,0,0,0,0,"","",WL_OUTPUT_TRANSFORM_NORMAL);
+    wl_output_send_mode(r,WL_OUTPUT_MODE_CURRENT,2560,1440,165000);
+    wl_output_send_scale(r,1);wl_output_send_name(r,"PRUEBA-1");
+    wl_output_send_description(r,"Salida sintética");wl_output_send_done(r);
+}
+static const struct xdg_toplevel_interface top={
+    .destroy=destroy,.set_title=noop_text,.set_app_id=noop_text,
+    .set_min_size=noop_xy,.set_max_size=noop_xy
+};
+static void toplevel(struct wl_client *c, struct wl_resource *r,uint32_t id) {
+    struct fake *f=wl_resource_get_user_data(r);
+    f->top=wl_resource_create(c,&xdg_toplevel_interface,1,id);
+    if (!f->top) {wl_client_post_no_memory(c);return;}
+    wl_resource_set_implementation(f->top,&top,f,NULL);
+}
+static const struct xdg_surface_interface shell={
+    .destroy=destroy,.get_toplevel=toplevel,.ack_configure=ack
+};
+static void get_shell(struct wl_client *c, struct wl_resource *r,uint32_t id,struct wl_resource *s) {
+    (void)s;
+    struct fake *f=wl_resource_get_user_data(r);
+    f->shell=wl_resource_create(c,&xdg_surface_interface,1,id);
+    if (!f->shell) {wl_client_post_no_memory(c);return;}
+    wl_resource_set_implementation(f->shell,&shell,f,NULL);
+}
+static const struct xdg_wm_base_interface wm={.destroy=destroy,.get_xdg_surface=get_shell};
+static void bind_wm(struct wl_client *c,void *data,uint32_t version,uint32_t id) {
+    struct wl_resource *r=wl_resource_create(c,&xdg_wm_base_interface,version,id);
+    if (!r) {wl_client_post_no_memory(c);return;}
+    wl_resource_set_implementation(r,&wm,data,NULL);
+}
+static void feedback(struct wl_client *c,struct wl_resource *r,struct wl_resource *s,uint32_t id) {
+    (void)s;
+    struct fake *f=wl_resource_get_user_data(r);
+    f->feedback=wl_resource_create(c,&wp_presentation_feedback_interface,wl_resource_get_version(r),id);
+    if (!f->feedback) wl_client_post_no_memory(c);
+}
+static const struct wp_presentation_interface presentation={.destroy=destroy,.feedback=feedback};
+static void bind_present(struct wl_client *c,void *data,uint32_t version,uint32_t id) {
+    struct wl_resource *r=wl_resource_create(c,&wp_presentation_interface,version,id);
+    if (!r) {wl_client_post_no_memory(c);return;}
+    wl_resource_set_implementation(r,&presentation,data,NULL);
+    wp_presentation_send_clock_id(r,CLOCK_MONOTONIC);
+}
+int main(int argc,char **argv) {
+    if (argc>2 || (argc==2 && strcmp(argv[1],"hang")!=0)) return 2;
+    struct fake f={.display=wl_display_create(),.hang=argc==2};
+    if (!f.display) return 2;
+    if (!wl_global_create(f.display,&wl_compositor_interface,4,&f,bind_compositor)
+        || !wl_global_create(f.display,&wl_output_interface,4,&f,bind_output)
+        || !wl_global_create(f.display,&xdg_wm_base_interface,1,&f,bind_wm)
+        || !wl_global_create(f.display,&wp_presentation_interface,2,&f,bind_present)
+        || wl_display_init_shm(f.display)<0 || wl_display_add_socket(f.display,"prueba-wayland")<0) return 2;
+    puts("lista");fflush(stdout);
+    wl_display_run(f.display);
+    wl_display_destroy_clients(f.display);
+    wl_display_destroy(f.display);
+    return 0;
+}
