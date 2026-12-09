@@ -1,0 +1,37 @@
+{
+  "archivos": 192,
+  "bytes_utiles_fixture": 98304,
+  "fixture_sha256": "2b119a7103b5bd1bd09cbd10c81bad8c2ede4f0aabf3388bf45e79b95aa5c2fc",
+  "fs": "ext4",
+  "bus_almacenamiento": "nvme",
+  "muestras_ns": {
+    "clean": [
+      4060382,
+      4019246,
+      4885561,
+      3986770,
+      4949466
+    ],
+    "dirty": [
+      3950592,
+      4503528,
+      4023576,
+      4361749,
+      4231006
+    ],
+    "metadata_and_hash": [
+      4136999,
+      3015133,
+      4040268,
+      3627714,
+      4000528
+    ]
+  },
+  "mediana_ns": {
+    "clean": 4060382,
+    "dirty": 4231006,
+    "metadata_and_hash": 4000528
+  },
+  "verificaciones_correctas": 15,
+  "version_git": "git version 2.53.0"
+}
