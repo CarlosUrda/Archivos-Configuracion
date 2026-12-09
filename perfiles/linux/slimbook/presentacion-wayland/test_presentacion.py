@@ -70,6 +70,26 @@ class PresentacionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 analyze(io.BytesIO(line))
 
+    def test_tagged_mode_keeps_submit_and_presentation_intervals_distinct(self):
+        values = rows()
+        values[0].update(pacing="frame", max_pending_feedbacks=3)
+        rep = self.run_sample(values)
+        self.assertEqual(rep["pacing"], "frame")
+        self.assertEqual(rep["max_pending_feedbacks"], 3)
+        self.assertEqual(rep["attributed_submit_interval_count"], 5)
+        self.assertEqual(rep["interval_count"], 3)
+        self.assertEqual(rep["attributed_submit_intervals"]["p95_ms"], 12.0)
+
+    def test_rejects_bad_pacing_or_queue_depth(self):
+        for fields in ({"pacing": "frame"}, {"max_pending_feedbacks": 2},
+                       {"pacing": "custom", "max_pending_feedbacks": 1},
+                       {"pacing": "feedback", "max_pending_feedbacks": 2},
+                       {"pacing": "frame", "max_pending_feedbacks": 4}):
+            values = rows()
+            values[0].update(fields)
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.run_sample(values)
+
     def test_command_line_artificial_fixture(self):
         run = subprocess.run([sys.executable, "-B", str(HERE / "presentacion.py"),
                               str(HERE / "prueba-presentacion.jsonl")],

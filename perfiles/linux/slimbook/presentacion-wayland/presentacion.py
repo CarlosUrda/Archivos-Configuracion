@@ -69,7 +69,15 @@ def analyze(stream):
     meta = next(rows, None)
     if meta is None:
         raise ValueError("falta cabecera")
-    check_keys(meta, "schema output nominal_millihz fixed_refresh submit_clock_matches")
+    base = "schema output nominal_millihz fixed_refresh submit_clock_matches"
+    tagged = "pacing" in meta or "max_pending_feedbacks" in meta
+    check_keys(meta, base + (" pacing max_pending_feedbacks" if tagged else ""))
+    if tagged:
+        pacing = meta["pacing"]
+        if pacing not in ("feedback", "frame"):
+            raise ValueError("ritmo de emisión desconocido")
+        peak = integer(meta["max_pending_feedbacks"], "max_pending_feedbacks",
+                       1, 1 if pacing == "feedback" else 3)
     integer(meta["schema"], "schema", 1, 1)
     output = token(meta["output"], "output")
     nominal = integer(meta["nominal_millihz"], "nominal_millihz", 10_000, 1_000_000)
@@ -77,7 +85,8 @@ def analyze(stream):
         raise ValueError("se esperaban booleanos en cabecera")
     period = 10**12 / nominal
     counters = dict(rows=0, presented=0, discarded=0, discarded_target=0, otra_salida=0, ambiguas=0, sin_salida=0)
-    intervals, latency = [], []
+    intervals, latency, send_intervals = [], [], []
+    previous_target_submit = None
     previous_submission = previous_presented = last_epoch = None
     for row in rows:
         kind = row.get("kind")
@@ -97,7 +106,7 @@ def analyze(stream):
         if last_epoch is not None and epoch < last_epoch:
             raise ValueError("época de salida decreciente")
         if epoch != last_epoch:
-            previous_presented = None
+            previous_presented = previous_target_submit = None
         previous_submission, last_epoch = submit, epoch
         outputs = row["outputs"]
         if not isinstance(outputs, list) or len(outputs) > 16:
@@ -106,6 +115,9 @@ def analyze(stream):
         if len(set(valid)) != len(valid):
             raise ValueError("salida duplicada")
         target = valid == [output]
+        if target and previous_target_submit is not None:
+            send_intervals.append(submit - previous_target_submit)
+        previous_target_submit = submit if target else None
         if kind == "discarded":
             counters["discarded"] += 1
             counters["discarded_target"] += int(target)
@@ -138,12 +150,17 @@ def analyze(stream):
             latency.append(presented - submit)
     if not counters["presented"]:
         raise ValueError("sin presentaciones atribuibles a la salida")
-    return {"schema": 1, "output": output, "nominal_millihz": nominal,
+    report = {"schema": 1, "output": output, "nominal_millihz": nominal,
             "counts": counters, "interval_count": len(intervals),
             "intervals": percentiles(intervals),
             "submit_to_present": percentiles(latency),
             "nominal_late_intervals_proxy": (sum(ns > 1.5 * period for ns in intervals)
                                              if intervals and meta["fixed_refresh"] else None)}
+    if tagged:
+        report.update(pacing=pacing, max_pending_feedbacks=peak,
+                      attributed_submit_interval_count=len(send_intervals),
+                      attributed_submit_intervals=percentiles(send_intervals))
+    return report
 
 
 def main():
