@@ -10,11 +10,15 @@
 #include "presentation-time-server-protocol.h"
 #include "xdg-shell-server-protocol.h"
 
+enum variant { BASE, HANG, RESOLUTION, REFRESH, SCALE, REPEAT, ATOMIC, INCOMPLETE };
+static const char *names[]={"base","hang","resolution","refresh","scale","repeat","atomic","incomplete"};
+
 struct fake {
     struct wl_display *display;
     struct wl_resource *output,*shell,*top,*buffer,*cb,*feedback;
     unsigned submitted;
-    bool configured,entered,hang;
+    bool configured,entered;
+    enum variant scenario;
 };
 static void destroy(struct wl_client *c, struct wl_resource *r) {(void)c;wl_resource_destroy(r);}
 static void noop_xy(struct wl_client *c, struct wl_resource *r,int32_t x,int32_t y)
@@ -57,8 +61,25 @@ static void commit(struct wl_client *c,struct wl_resource *r) {
         wl_callback_send_done(f->cb,(uint32_t)(now.tv_nsec/1000000));
         wl_resource_destroy(f->cb);f->cb=NULL;
     }
-    if (f->feedback && !f->hang) {
+    if (f->feedback && f->scenario!=HANG) {
         f->submitted++;
+        if (f->submitted==5 && f->scenario!=BASE) {
+            if (f->scenario==SCALE) wl_output_send_scale(f->output,2);
+            else if (f->scenario==RESOLUTION || f->scenario==INCOMPLETE)
+                wl_output_send_mode(f->output,WL_OUTPUT_MODE_CURRENT,1920,1080,165000);
+            else if (f->scenario==REFRESH)
+                wl_output_send_mode(f->output,WL_OUTPUT_MODE_CURRENT,2560,1440,60000);
+            else if (f->scenario==REPEAT || f->scenario==ATOMIC) {
+                if (f->scenario==ATOMIC) {
+                    wl_output_send_mode(f->output,WL_OUTPUT_MODE_CURRENT,1920,1080,60000);
+                    wl_output_send_scale(f->output,2);
+                }
+                wl_output_send_mode(f->output,WL_OUTPUT_MODE_CURRENT,2560,1440,165000);
+                wl_output_send_scale(f->output,1);
+            }
+            if (f->scenario!=INCOMPLETE) wl_output_send_done(f->output);
+            puts("evento-objetivo");fflush(stdout);
+        }
         if (f->submitted==3) wp_presentation_feedback_send_discarded(f->feedback);
         else wp_presentation_feedback_send_presented(f->feedback,
             (uint32_t)((uint64_t)now.tv_sec>>32),(uint32_t)now.tv_sec,(uint32_t)now.tv_nsec,
@@ -132,8 +153,15 @@ static void bind_present(struct wl_client *c,void *data,uint32_t version,uint32_
     wp_presentation_send_clock_id(r,CLOCK_MONOTONIC);
 }
 int main(int argc,char **argv) {
-    if (argc>2 || (argc==2 && strcmp(argv[1],"hang")!=0)) return 2;
-    struct fake f={.display=wl_display_create(),.hang=argc==2};
+    if (argc>2) return 2;
+    enum variant scenario=BASE;
+    if (argc==2) {
+        size_t i=0;
+        for (;i<sizeof(names)/sizeof(names[0]);i++) if (!strcmp(argv[1],names[i])) break;
+        if (i==sizeof(names)/sizeof(names[0])) return 2;
+        scenario=(enum variant)i;
+    }
+    struct fake f={.display=wl_display_create(),.scenario=scenario};
     if (!f.display) return 2;
     if (!wl_global_create(f.display,&wl_compositor_interface,4,&f,bind_compositor)
         || !wl_global_create(f.display,&wl_output_interface,4,&f,bind_output)
