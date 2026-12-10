@@ -17,9 +17,12 @@ prueba-wayland. La opción LCD real se selecciona de forma explícita, sólo par
 eDP-1, un segundo, ocho segundos de puerta, ritmo feedback y un descriptor
 de acuse local. El capturador rechaza WAYLAND_SOCKET, un nombre de socket
 no local, un directorio de sesión no privado, un UID ajeno, y cualquier modo
-real distinto. Los antiguos comandos de banco que no proporcionan descriptor
-ya no son válidos con el capturador LCD. Las trazas del banco anterior no
-demuestran compatibilidad con esos comandos ni una medición en KWin.
+real distinto. Con descriptor y sin modalidad real sólo se admite el banco
+privado con PRUEBA-1 y puerta de ocho segundos. Sin descriptor y sin modalidad
+real sólo se admiten comandos legados sobre el socket privado prueba-wayland,
+con PRUEBA-1 y una espera de 1 a 30 segundos, usando la colocación y diagnóstico
+de #22. PRUEBA-2 se admite únicamente como negativo sin salida. Ninguna de las
+dos rutas de banco acredita una medición en KWin.
 
 Después de auditoría y autorización separada, el operador usaría el lanzador
 confirmar_lcd.py en un terminal interactivo, con la ruta del binario exacto.

@@ -555,15 +555,18 @@ static bool run(struct app *a) {
     int type=0;
     socklen_t slen=sizeof(type), plen=sizeof(peer), clen=sizeof(channel);
     if (!local_name || getenv("WAYLAND_SOCKET") ||
-        (!a->real_lcd && (strcmp(socket,"prueba-wayland") || strcmp(a->wanted,"PRUEBA-1"))) ||
+        (!a->real_lcd && (strcmp(socket,"prueba-wayland") ||
+                         (strcmp(a->wanted,"PRUEBA-1") &&
+                          (a->lcd_fd || strcmp(a->wanted,"PRUEBA-2"))))) ||
         (a->real_lcd && !strcmp(socket,"prueba-wayland")) ||
         !root || root[0]!='/' || written<=0 || (size_t)written>=sizeof(channel.sun_path)
         || lstat(root,&runtime)<0 || !S_ISDIR(runtime.st_mode) || runtime.st_uid!=geteuid()
         || (runtime.st_mode&077)!=0 || lstat(address,&endpoint)<0
         || !S_ISSOCK(endpoint.st_mode) || endpoint.st_uid!=geteuid()
-        || getsockname(a->lcd_fd,(struct sockaddr *)&channel,&clen)<0 || channel.sun_family!=AF_UNIX
-        || getsockopt(a->lcd_fd,SOL_SOCKET,SO_TYPE,&type,&slen)<0 || type!=SOCK_SEQPACKET
-        || getsockopt(a->lcd_fd,SOL_SOCKET,SO_PEERCRED,&peer,&plen)<0 || peer.uid!=geteuid())
+        || (a->lcd_fd &&
+            (getsockname(a->lcd_fd,(struct sockaddr *)&channel,&clen)<0 || channel.sun_family!=AF_UNIX
+             || getsockopt(a->lcd_fd,SOL_SOCKET,SO_TYPE,&type,&slen)<0 || type!=SOCK_SEQPACKET
+             || getsockopt(a->lcd_fd,SOL_SOCKET,SO_PEERCRED,&peer,&plen)<0 || peer.uid!=geteuid())))
         return reject(a,a->real_lcd?"sesion_lcd_no_acreditada":"banco_privado_no_acreditado");
     a->display=wl_display_connect(address);
     if (!a->display) return false;
@@ -598,10 +601,20 @@ static bool run(struct app *a) {
     wl_surface_commit(a->surface);
     if (!wait_flag(a,&a->configured,deadline(SESSION_TIMEOUT_MS))
         || !make_buffers(a) || !draw(a,false)) return false;
-    enter_phase(a,"colocacion");
-    a->synced=false;
-    if (!lcd_session(a,target)) return false;
+    if (a->lcd_fd) {
+        enter_phase(a,"colocacion");
+        a->synced=false;
+        if (!lcd_session(a,target)) return false;
+    } else {
+        fprintf(stderr,"Coloca la ventana enteramente en la pantalla elegida (%u s).\n",a->countdown);
+        enter_phase(a,"colocacion");
+        uint64_t start=deadline(a->countdown*1000u);
+        while (ns(CLOCK_MONOTONIC)<start)
+            if (dispatch_until_event(a,start)<0) return reject(a,state_failure(a,"wayland_dispatch"));
+    }
     if (!placement_ready(a,target)) return false;
+    if (!a->lcd_fd && !strcmp(a->wanted,"PRUEBA-2"))
+        return reject(a,"target_missing_or_ambiguous");
     enter_phase(a,"captura");
     a->capturing=true;
     uint64_t end=deadline(a->elapsed_seconds*1000u), last_progress=ns(CLOCK_MONOTONIC);
@@ -670,7 +683,8 @@ static void cleanup(struct app *a) {
     if (a->mapping && a->mapping!=MAP_FAILED) munmap(a->mapping,2*BYTES);
 }
 static void usage(FILE *stream) {
-    fprintf(stream,"Uso: capturar-presentacion --salida CONECTOR --segundos 1..15 --espera 8 --lcd-fd FD [--frecuencia-fija-verificada] [--ritmo feedback|frame] [--lcd-real]\n");
+    fputs("Uso: capturar-presentacion --salida CONECTOR --segundos 1..15 --espera 8 --lcd-fd FD [--frecuencia-fija-verificada] [--ritmo feedback|frame] [--lcd-real]\n"
+          "Sólo banco legado privado: --salida PRUEBA-1 --segundos 1..15 --espera 1..30 sin --lcd-fd ni --lcd-real.\n",stream);
 }
 int main(int argc, char **argv) {
     if (argc==2 && !strcmp(argv[1],"--help")) {usage(stdout);return 0;}
@@ -697,8 +711,8 @@ int main(int argc, char **argv) {
         else fail=true;
     }
     if (fail || !a->wanted || !*a->wanted || strlen(a->wanted)>64
-        || !a->elapsed_seconds || a->countdown!=8 || !lcd_fd
-        || (a->real_lcd && (strcmp(a->wanted,"eDP-1") || a->elapsed_seconds!=1 ||
+        || !a->elapsed_seconds || !a->countdown || (lcd_fd && a->countdown!=8)
+        || (a->real_lcd && (!lcd_fd || strcmp(a->wanted,"eDP-1") || a->elapsed_seconds!=1 ||
                             !a->pacing_selected || a->by_frame || a->fixed))) {
         usage(stderr); free(a);return 2;
     }
