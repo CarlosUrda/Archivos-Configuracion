@@ -10,6 +10,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/random.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include "lcd_gate.h"
 #include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
@@ -65,7 +70,10 @@ struct app {
     uint32_t entered;
     unsigned countdown, elapsed_seconds, n_pending, peak_pending, pending_limit;
     const char *wanted;
-    int presentation_clock;
+    int presentation_clock, lcd_fd;
+    struct lcd_gate lcd;
+    char lcd_token[33];
+    bool lcd_mode_event, real_lcd;
     uint64_t epoch, latest_sample;
     void *mapping;
     const char *phase, *failure_phase, *failure;
@@ -171,6 +179,7 @@ static void out_mode(void *data, struct wl_output *o, uint32_t flags,
                      int32_t width, int32_t height, int32_t refresh) {
     struct output *out=find_out(data,o);
     if (!out || !(flags&WL_OUTPUT_MODE_CURRENT)) return;
+    if (out->target && ((struct app *)data)->lcd.confirmed) ((struct app *)data)->lcd_mode_event=true;
     out->pending.width=width;
     out->pending.height=height;
     out->pending.mhz=refresh;
@@ -190,6 +199,7 @@ static void out_done(void *data, struct wl_output *o) {
 static void out_scale(void *p, struct wl_output *o, int32_t scale) {
     struct output *out=find_out(p,o);
     if (!out) return;
+    if (out->target && ((struct app *)p)->lcd.confirmed) ((struct app *)p)->lcd_mode_event=true;
     out->pending.scale=scale;
     out->pending_dirty=true;
 }
@@ -354,11 +364,67 @@ static bool wait_flag(struct app *a, const bool *ready, uint64_t end) {
     }
     return !a->failed && !a->closed && !stopped;
 }
-static bool bounded_sync(struct app *a) {
+static bool sync_before(struct app *a, uint64_t end) {
     a->synced=false;
     a->sync=wl_display_sync(a->display);
     return a->sync && wl_callback_add_listener(a->sync,&sync_events,a)==0
-        && wait_flag(a,&a->synced,deadline(SESSION_TIMEOUT_MS));
+        && wait_flag(a,&a->synced,end);
+}
+static bool bounded_sync(struct app *a) {
+    return sync_before(a,deadline(SESSION_TIMEOUT_MS));
+}
+static int lcd_drain(struct app *a, size_t target) {
+    for (;;) {
+        char packet[48];
+        ssize_t n=recv(a->lcd_fd,packet,sizeof(packet),MSG_DONTWAIT|MSG_TRUNC);
+        if (n<0 && (errno==EAGAIN || errno==EWOULDBLOCK)) return 0;
+        if (n<0 && errno==EINTR && !stopped) continue;
+        bool exact=n==39 && memcmp(packet,"LCD-OK!",7)==0
+            && memcmp(packet+7,a->lcd_token,32)==0;
+        enum lcd_state state=lcd_step(&a->lcd,ns(CLOCK_MONOTONIC),
+            exact?LCD_EXACT_ACK:LCD_INVALID_ACK,
+            a->entered==(1u<<target),ready_output(&a->output[target]),false,a->frame!=NULL);
+        if (state==LCD_REJECT) return -1;
+    }
+}
+static bool lcd_session(struct app *a,size_t target) {
+    uint64_t stamp=ns(CLOCK_MONOTONIC);
+    if (!lcd_init(&a->lcd,stamp)) return reject(a,"lcd_clock");
+    unsigned char entropy[16];
+    if (getrandom(entropy,sizeof(entropy),GRND_NONBLOCK)!=(ssize_t)sizeof(entropy))
+        return reject(a,"lcd_nonce");
+    const char *hex="0123456789abcdef";
+    for (size_t i=0;i<sizeof(entropy);i++) {
+        a->lcd_token[2*i]=hex[entropy[i]>>4];
+        a->lcd_token[2*i+1]=hex[entropy[i]&15u];
+    }
+    a->lcd_token[32]='\0';
+    fprintf(stderr,"LCD_LISTA %s\n",a->lcd_token);
+    fflush(stderr);
+    bool acknowledged=false;
+    uint64_t epoch=0;
+    for (;;) {
+        if (lcd_drain(a,target)<0) return reject(a,"lcd_packet");
+        if (!acknowledged && a->lcd.confirmed) { acknowledged=true; epoch=a->epoch; }
+        uint64_t now=ns(CLOCK_MONOTONIC);
+        if (acknowledged && (a->epoch!=epoch || a->lcd_mode_event))
+            return reject(a,"lcd_discontinuidad");
+        if (now>=a->lcd.end && acknowledged && !a->synced) {
+            if (!sync_before(a,a->lcd.final)) return reject(a,"lcd_sincronizacion");
+            if (lcd_drain(a,target)<0) return reject(a,"lcd_packet");
+            now=ns(CLOCK_MONOTONIC);
+        }
+        if (acknowledged && (a->epoch!=epoch || a->lcd_mode_event))
+            return reject(a,"lcd_discontinuidad");
+        enum lcd_state state=lcd_step(&a->lcd,now,LCD_OBSERVE,
+            a->entered==(1u<<target),ready_output(&a->output[target]),a->synced,a->frame!=NULL);
+        if (state==LCD_ADMIT) return true;
+        if (state==LCD_REJECT) return reject(a,acknowledged?"lcd_retenido":"lcd_sin_acuse");
+        uint64_t limit=now<a->lcd.end?a->lcd.end:a->lcd.final;
+        uint64_t tick=UINT64_C(25000000);
+        if (limit-now>tick) limit=now+tick;
+        if (dispatch_until_event(a,limit)<0) return reject(a,state_failure(a,"lcd_dispatch"));
+    }
 }
 static bool make_buffers(struct app *a) {
     int fd=memfd_create("presentacion-sintetica",MFD_CLOEXEC);
@@ -473,9 +539,40 @@ static bool run(struct app *a) {
     a->diagnostic_target=OUTPUTS;
     enter_phase(a,"conexion");
     const char *socket=getenv("WAYLAND_DISPLAY");
-    if (!socket || !*socket || getenv("WAYLAND_SOCKET")) return false;
-    a->display=wl_display_connect(socket);
+    const char *root=getenv("XDG_RUNTIME_DIR");
+    struct stat runtime, endpoint;
+    char address[4096];
+    bool local_name=socket && *socket && !strchr(socket,'/')
+                    && strcmp(socket,".") && strcmp(socket,"..");
+    for (const char *c=local_name?socket:""; *c; ++c) {
+        if (!((*c>='a' && *c<='z') || (*c>='A' && *c<='Z')
+              || (*c>='0' && *c<='9') || *c=='-' || *c=='_' || *c=='.'))
+            local_name=false;
+    }
+    int written=root&&local_name?snprintf(address,sizeof(address),"%s/%s",root,socket):0;
+    struct sockaddr_un channel;
+    struct ucred peer;
+    int type=0;
+    socklen_t slen=sizeof(type), plen=sizeof(peer), clen=sizeof(channel);
+    if (!local_name || getenv("WAYLAND_SOCKET") ||
+        (!a->real_lcd && (strcmp(socket,"prueba-wayland") || strcmp(a->wanted,"PRUEBA-1"))) ||
+        (a->real_lcd && !strcmp(socket,"prueba-wayland")) ||
+        !root || root[0]!='/' || written<=0 || (size_t)written>=sizeof(channel.sun_path)
+        || lstat(root,&runtime)<0 || !S_ISDIR(runtime.st_mode) || runtime.st_uid!=geteuid()
+        || (runtime.st_mode&077)!=0 || lstat(address,&endpoint)<0
+        || !S_ISSOCK(endpoint.st_mode) || endpoint.st_uid!=geteuid()
+        || getsockname(a->lcd_fd,(struct sockaddr *)&channel,&clen)<0 || channel.sun_family!=AF_UNIX
+        || getsockopt(a->lcd_fd,SOL_SOCKET,SO_TYPE,&type,&slen)<0 || type!=SOCK_SEQPACKET
+        || getsockopt(a->lcd_fd,SOL_SOCKET,SO_PEERCRED,&peer,&plen)<0 || peer.uid!=geteuid())
+        return reject(a,a->real_lcd?"sesion_lcd_no_acreditada":"banco_privado_no_acreditado");
+    a->display=wl_display_connect(address);
     if (!a->display) return false;
+    if (a->real_lcd) {
+        plen=sizeof(peer);
+        if (getsockopt(wl_display_get_fd(a->display),SOL_SOCKET,SO_PEERCRED,&peer,&plen)<0
+            || peer.uid!=geteuid())
+            return reject(a,"sesion_lcd_no_acreditada");
+    }
     a->registry=wl_display_get_registry(a->display);
     if (!a->registry || wl_registry_add_listener(a->registry,&registry_events,a)<0
         || !bounded_sync(a) || !bounded_sync(a)
@@ -493,18 +590,17 @@ static bool run(struct app *a) {
     if (!a->shell_surface || xdg_surface_add_listener(a->shell_surface,&shell_events,a)<0) return false;
     a->toplevel=xdg_surface_get_toplevel(a->shell_surface);
     if (!a->toplevel || xdg_toplevel_add_listener(a->toplevel,&top_events,a)<0) return false;
-    xdg_toplevel_set_title(a->toplevel,"Cadencia Wayland — ventana sintética");
+    xdg_toplevel_set_title(a->toplevel,a->real_lcd?"Prueba de latencia — LCD eDP-1":
+                           "Cadencia Wayland — ventana sintética");
     xdg_toplevel_set_app_id(a->toplevel,"presentacion-sintetica");
     xdg_toplevel_set_min_size(a->toplevel,WIDTH,HEIGHT);
     xdg_toplevel_set_max_size(a->toplevel,WIDTH,HEIGHT);
     wl_surface_commit(a->surface);
     if (!wait_flag(a,&a->configured,deadline(SESSION_TIMEOUT_MS))
         || !make_buffers(a) || !draw(a,false)) return false;
-    fprintf(stderr,"Coloca la ventana enteramente en la pantalla elegida (%u s).\n",a->countdown);
     enter_phase(a,"colocacion");
-    uint64_t start=deadline(a->countdown*1000u);
-    while (ns(CLOCK_MONOTONIC)<start)
-        if (dispatch_until_event(a,start)<0) return reject(a,state_failure(a,"wayland_dispatch"));
+    a->synced=false;
+    if (!lcd_session(a,target)) return false;
     if (!placement_ready(a,target)) return false;
     enter_phase(a,"captura");
     a->capturing=true;
@@ -574,15 +670,19 @@ static void cleanup(struct app *a) {
     if (a->mapping && a->mapping!=MAP_FAILED) munmap(a->mapping,2*BYTES);
 }
 static void usage(FILE *stream) {
-    fprintf(stream,"Uso: capturar-presentacion --salida CONECTOR --segundos 1..15 --espera 1..30 [--frecuencia-fija-verificada] [--ritmo feedback|frame]\n");
+    fprintf(stream,"Uso: capturar-presentacion --salida CONECTOR --segundos 1..15 --espera 8 --lcd-fd FD [--frecuencia-fija-verificada] [--ritmo feedback|frame] [--lcd-real]\n");
 }
 int main(int argc, char **argv) {
     if (argc==2 && !strcmp(argv[1],"--help")) {usage(stdout);return 0;}
     struct app *a=calloc(1,sizeof(*a));
     if (!a) return 2;
     bool fail=false;
+    unsigned lcd_fd=0;
     for (int i=1;i<argc&&!fail;i++) {
-        if (!strcmp(argv[i],"--frecuencia-fija-verificada") && !a->fixed) a->fixed=true;
+        if (!strcmp(argv[i],"--lcd-real") && !a->real_lcd) a->real_lcd=true;
+        else if (!strcmp(argv[i],"--frecuencia-fija-verificada") && !a->fixed) a->fixed=true;
+        else if (!strcmp(argv[i],"--lcd-fd") && !lcd_fd && i+1<argc)
+            fail=!number(argv[++i],3,4096,&lcd_fd);
         else if (!strcmp(argv[i],"--ritmo") && !a->pacing_selected && i+1<argc) {
             const char *mode=argv[++i];
             a->pacing_selected=true;
@@ -597,7 +697,12 @@ int main(int argc, char **argv) {
         else fail=true;
     }
     if (fail || !a->wanted || !*a->wanted || strlen(a->wanted)>64
-        || !a->elapsed_seconds || !a->countdown) {usage(stderr); free(a);return 2;}
+        || !a->elapsed_seconds || a->countdown!=8 || !lcd_fd
+        || (a->real_lcd && (strcmp(a->wanted,"eDP-1") || a->elapsed_seconds!=1 ||
+                            !a->pacing_selected || a->by_frame || a->fixed))) {
+        usage(stderr); free(a);return 2;
+    }
+    a->lcd_fd=(int)lcd_fd;
     a->pending_limit=a->by_frame?PENDING_LIMIT:1;
     struct sigaction action={.sa_handler=handle_stop};
     sigemptyset(&action.sa_mask);

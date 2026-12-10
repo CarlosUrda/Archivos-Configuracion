@@ -9,3 +9,31 @@ Con el conjunto de dependencias Wayland ya verificado, ejecutar `sh compilar.sh 
 ## Propuesta para una futura ventana, no autorizada
 
 Una sola captura exploratoria, en la pantalla integrada, sin iniciar los restantes brazos. Comunicar al operador el alias visible LCD y mostrar una tarjeta de la prueba con ese alias antes del inicio, sin añadir reglas de KWin ni forzar foco o posición. El operador confirma explícitamente dónde está la ventana; si no confirma a tiempo o la máscara no es exclusivamente la esperada, no continuar. Mantener los 8 s como hipótesis por comprobar, no ampliar la espera por rutina. Una confirmación humana no sustituye la comprobación del capturador. Un cliente Wayland normal no puede garantizar posiciones globales arbitrarias. La disponibilidad de alias visible y un mecanismo de confirmación acotado se comprobarán antes de solicitar la ventana; no forman parte del contrato JSONL ni se reclaman ya implantados.
+
+## Modalidad real explícita: preparación pendiente, B1 cerrada
+
+El banco sintético conserva su conector PRUEBA-1 y su socket privado
+prueba-wayland. La opción LCD real se selecciona de forma explícita, sólo para
+eDP-1, un segundo, ocho segundos de puerta, ritmo feedback y un descriptor
+de acuse local. El capturador rechaza WAYLAND_SOCKET, un nombre de socket
+no local, un directorio de sesión no privado, un UID ajeno, y cualquier modo
+real distinto. Los antiguos comandos de banco que no proporcionan descriptor
+ya no son válidos con el capturador LCD. Las trazas del banco anterior no
+demuestran compatibilidad con esos comandos ni una medición en KWin.
+
+Después de auditoría y autorización separada, el operador usaría el lanzador
+confirmar_lcd.py en un terminal interactivo, con la ruta del binario exacto.
+El texto del terminal se muestra antes de iniciar. Tras recibir LCD_LISTA,
+escribir exactamente LCD y pulsar Intro sólo si la ventana «Prueba de
+latencia — LCD eDP-1» está enteramente en dicho panel. No confirmar si se
+ve distribuida, en otro monitor o no se ve. No ampliar el plazo: EOF, texto
+inválido, cancelación o timeout no producen acuse. Ante discontinuidad,
+modo no válido, ausencia de acuse o cualquier retorno no cero, detener,
+conservar la causa y no consumir JSONL ni reintentar. No usar hipótesis de
+frecuencia fija sin evidencia separada.
+
+El lanzador conserva stdout y stderr en un directorio privado de la sesión
+(0700; archivos 0600). Es temporal y debe custodiarse antes de cerrar sesión
+si existe autorización para conservar la evidencia. No captura pantalla ni
+entrada ajena a la confirmación. Este procedimiento no se ha ejecutado en
+Wayland real y no autoriza instalación, cambios de pantalla ni B1.
