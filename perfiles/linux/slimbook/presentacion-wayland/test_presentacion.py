@@ -105,6 +105,59 @@ class PresentacionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 analyze(io.BytesIO(line))
 
+    def test_tagged_mode_keeps_submit_and_presentation_intervals_distinct(self):
+        values = rows()
+        values[0].update(pacing="frame", max_pending_feedbacks=3)
+        rep = self.run_sample(values)
+        self.assertEqual(rep["pacing"], "frame")
+        self.assertEqual(rep["max_pending_feedbacks"], 3)
+        self.assertEqual(rep["attributed_submit_interval_count"], 5)
+        self.assertEqual(rep["interval_count"], 3)
+        self.assertEqual(rep["attributed_submit_intervals"]["p95_ms"], 12.0)
+
+    def test_rejects_bad_pacing_or_queue_depth(self):
+        for fields in ({"pacing": "frame"}, {"max_pending_feedbacks": 2},
+                       {"pacing": "custom", "max_pending_feedbacks": 1},
+                       {"pacing": "feedback", "max_pending_feedbacks": 2},
+                       {"pacing": "frame", "max_pending_feedbacks": 4}):
+            values = rows()
+            values[0].update(fields)
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.run_sample(values)
+
+    def test_pacing_composes_with_corrected_nominal_and_epochs(self):
+        for pacing, peak in (("feedback", 1), ("frame", 3)):
+            for change in (False, True):
+                with self.subTest(pacing=pacing, change=change):
+                    period = 16_666_667 if change else 6_060_606
+                    values = [cabecera(),
+                        presentado(1, 100, presented_ns=100_000_000, refresh_ns=6_060_606),
+                        presentado(2, 106, presented_ns=106_060_606, refresh_ns=6_060_606),
+                        presentado(3, 200, presented_ns=200_000_000, refresh_ns=period, output_epoch=1),
+                        presentado(4, 206, presented_ns=200_000_000+period, refresh_ns=period, output_epoch=1)]
+                    original = self.run_sample(values)
+                    values[0].update(pacing=pacing, max_pending_feedbacks=peak)
+                    report = self.run_sample(values)
+                    self.assertEqual(report["attributed_submit_interval_count"], 2)
+                    self.assertEqual(report["interval_count"], 2)
+                    self.assertEqual(report["nominal_late_intervals_proxy"], None if change else 0)
+                    self.assertEqual({key: report[key] for key in original}, original)
+
+    def test_peak_cannot_exceed_resolved_commits(self):
+        for size in (1, 2, 3, 4):
+            with self.subTest(size=size):
+                values = [cabecera()] + [presentado(n, n*10) for n in range(1, size+1)]
+                original = self.run_sample(values)
+                self.assertNotIn("max_pending_feedbacks", original)
+                values[0].update(pacing="frame", max_pending_feedbacks=3)
+                if size < 3:
+                    with self.assertRaisesRegex(ValueError, "commits resueltos"):
+                        self.run_sample(values)
+                else:
+                    report = self.run_sample(values)
+                    self.assertEqual(report["max_pending_feedbacks"], 3)
+                    self.assertEqual({k: report[k] for k in original}, original)
+
     def test_command_line_artificial_fixture(self):
         run = subprocess.run([sys.executable, "-B", str(HERE / "presentacion.py"),
                               str(HERE / "prueba-presentacion.jsonl")],
