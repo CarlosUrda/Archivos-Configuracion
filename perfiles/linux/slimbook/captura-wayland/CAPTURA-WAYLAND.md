@@ -57,7 +57,10 @@ La prueba no hereda sockets ni variables de sesión: crea su propio
 privado y comprueba el circuito C→protocolo→JSONL→analizador. El servidor de
 prueba no utiliza DRM, GPU ni una sesión de pantalla. Se cubren ausencia de
 sesión, conector erróneo, presentación, descarte, secuencia cero y timeout
-sin emitir una salida incompleta. Los tiempos se generan en el compositor
+sin emitir una salida incompleta. Las regresiones de salida objetivo cubren
+resolución con frecuencia constante, cambio de refresco, escala entera,
+repetición del mismo modo, cambios intermedios que se cancelan dentro del mismo
+lote y un lote sin `done`. Los tiempos se generan en el compositor
 de prueba y **no** son mediciones del Slimbook/KWin ni de sus pantallas.
 
 ## Medición nativa posterior
@@ -90,8 +93,17 @@ no el máximo renderizado de KWin; el cliente puede limitarla. El timestamp
 de envío se toma en `CLOCK_MONOTONIC` inmediatamente antes de encolar el
 commit, seguido de flush; si el flush de un commit medido no es inmediato,
 se invalida el ensayo. Se aceptan solo feedbacks en el mismo reloj.
-Si cambia el modo nominal de la salida, desaparecen interfaces o el
-operador cierra la ventana, se invalida el ensayo. Un feedback que no
+Si cambia durante la captura el ancho, alto, refresco nominal o escala entera
+de la salida objetivo, desaparecen interfaces o el operador cierra la ventana,
+se invalida el ensayo. Modo CURRENT y escala se preparan como un lote y solo
+se aplican en `wl_output.done`; la escala por defecto del protocolo es 1.
+Un lote incompleto al iniciar o terminar impide emitir el ensayo. La repetición
+de propiedades iguales y los estados intermedios dentro de un mismo lote no
+son cambios efectivos. La pertenencia mantiene sus épocas independientes.
+Esto no acredita estabilidad de transformaciones, escala fraccionaria, VRR
+ni demás propiedades ajenas a esos cuatro campos. El JSONL v1 conserva el
+nominal de la única condición aceptada; #11/#16 no deben inferir estabilidad
+solo de la cabecera y #17 ha de preservar estas guardas. Un feedback que no
 llega en el tiempo de drenaje se trata como prueba incompleta, **no**
 como descarte. Solo interpretar stdout tras verificar salida 0. Si se
 detecta un fallo de escritura, stdout podría contener un prefijo inválido.

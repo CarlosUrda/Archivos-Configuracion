@@ -22,11 +22,14 @@ enum { WIDTH=320, HEIGHT=180, STRIDE=WIDTH*4, BYTES=HEIGHT*STRIDE,
 #define SESSION_TIMEOUT_MS 5000
 #define RESULT_TIMEOUT_MS 3000
 
+struct mode {
+    int32_t width, height, mhz, scale;
+};
 struct output {
     struct wl_output *obj;
     uint32_t id;
-    int32_t mhz;
-    int32_t pending_mhz;
+    struct mode current, pending;
+    bool pending_dirty;
     bool entered;
     bool target;
 };
@@ -110,20 +113,40 @@ static struct output *find_out(struct app *a, struct wl_output *wl) {
     for (uint32_t i=0;i<a->noutputs;i++) if (a->output[i].obj==wl) return &a->output[i];
     return NULL;
 }
+static bool valid_mode(struct mode m) {
+    return m.width>0 && m.height>0 && m.mhz>=10000 && m.mhz<=1000000 && m.scale>0;
+}
+static bool same_mode(struct mode a, struct mode b) {
+    return a.width==b.width && a.height==b.height && a.mhz==b.mhz && a.scale==b.scale;
+}
+static bool ready_output(struct output *out) {
+    return !out->pending_dirty && valid_mode(out->current);
+}
 static void out_mode(void *data, struct wl_output *o, uint32_t flags,
                      int32_t width, int32_t height, int32_t refresh) {
-    (void)width;(void)height;
     struct output *out=find_out(data,o);
-    if (out && (flags&WL_OUTPUT_MODE_CURRENT)!=0) out->pending_mhz=refresh;
+    if (!out || !(flags&WL_OUTPUT_MODE_CURRENT)) return;
+    out->pending.width=width;
+    out->pending.height=height;
+    out->pending.mhz=refresh;
+    out->pending_dirty=true;
 }
 static void out_done(void *data, struct wl_output *o) {
     struct app *a=data;
     struct output *out=find_out(a,o);
-    if (!out) return;
-    if (a->capturing && out->target && out->mhz!=out->pending_mhz) a->failed=true;
-    out->mhz=out->pending_mhz;
+    if (!out || !out->pending_dirty) return;
+    /* done publishes the complete batch, including unchanged attributes. */
+    if (a->capturing && out->target && !same_mode(out->current,out->pending))
+        a->failed=true;
+    out->current=out->pending;
+    out->pending_dirty=false;
 }
-static void out_scale(void *p, struct wl_output *o, int32_t scale) {(void)p;(void)o;(void)scale;}
+static void out_scale(void *p, struct wl_output *o, int32_t scale) {
+    struct output *out=find_out(p,o);
+    if (!out) return;
+    out->pending.scale=scale;
+    out->pending_dirty=true;
+}
 static void out_name(void *data, struct wl_output *o, const char *name) {
     struct app *a=data;
     struct output *out=find_out(a,o);
@@ -154,6 +177,8 @@ static void global(void *data, struct wl_registry *r, uint32_t name,
         if (version<4 || a->noutputs>=OUTPUTS || a->capturing) { a->failed=true; return; }
         struct output *o=&a->output[a->noutputs++];
         o->id=name;
+        /* wl_output.scale defaults to 1 if not explicitly advertised. */
+        o->pending.scale=1;
         o->obj=wl_registry_bind(r,name,&wl_output_interface,4);
         if (!o->obj || wl_output_add_listener(o->obj,&output_events,a)<0) a->failed=true;
     }
@@ -382,7 +407,7 @@ static bool emit(struct app *a, size_t target) {
     if (!attributable) return false;
     printf("{\"schema\":1,\"output\":\"OBJETIVO\",\"nominal_millihz\":%"PRId32
            ",\"fixed_refresh\":%s,\"submit_clock_matches\":true",
-           a->output[target].mhz,a->fixed?"true":"false");
+           a->output[target].current.mhz,a->fixed?"true":"false");
     if (a->pacing_selected) printf(",\"pacing\":\"%s\",\"max_pending_feedbacks\":%u",
                                    a->by_frame?"frame":"feedback",a->peak_pending);
     puts("}");
@@ -402,7 +427,7 @@ static bool run(struct app *a) {
         || !a->compositor || !a->shm || !a->wm || !a->presentation
         || !a->have_clock || !a->xrgb) return false;
     size_t target=target_index(a);
-    if (target>=OUTPUTS || a->output[target].mhz<10000 || a->output[target].mhz>1000000) return false;
+    if (target>=OUTPUTS || !ready_output(&a->output[target])) return false;
     a->surface=wl_compositor_create_surface(a->compositor);
     if (!a->surface || wl_surface_add_listener(a->surface,&surface_events,a)<0) return false;
     a->shell_surface=xdg_wm_base_get_xdg_surface(a->wm,a->surface);
@@ -419,7 +444,7 @@ static bool run(struct app *a) {
     fprintf(stderr,"Coloca la ventana enteramente en la pantalla elegida (%u s).\n",a->countdown);
     uint64_t start=deadline(a->countdown*1000u);
     while (ns(CLOCK_MONOTONIC)<start) if (dispatch_until_event(a,start)<0) return false;
-    if (a->entered!=(1u<<target) || a->frame) return false;
+    if (a->entered!=(1u<<target) || a->frame || !ready_output(&a->output[target])) return false;
     a->capturing=true;
     uint64_t end=deadline(a->elapsed_seconds*1000u), last_progress=ns(CLOCK_MONOTONIC);
     while (ns(CLOCK_MONOTONIC)<end) {
@@ -439,8 +464,9 @@ static bool run(struct app *a) {
     while (a->n_pending) {
         if (ns(CLOCK_MONOTONIC)>=drain || dispatch_until_event(a,drain)<=0) return false;
     }
-    if (a->failed || a->closed || stopped || a->output[target].mhz<10000
-        || a->output[target].mhz>1000000) return false;
+    /* Process queued output batches while the capture is still guarded. */
+    if (a->failed || a->closed || stopped || !bounded_sync(a)
+        || a->failed || a->closed || stopped || !ready_output(&a->output[target])) return false;
     return emit(a,target);
 }
 

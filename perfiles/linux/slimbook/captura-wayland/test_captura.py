@@ -70,3 +70,33 @@ with tempfile.TemporaryDirectory(prefix="wayland-prueba-") as directory:
     run(Path(directory))
 with tempfile.TemporaryDirectory(prefix="wayland-prueba-") as directory:
     run(Path(directory), hang=True)
+
+
+def target_mode(private, variant, expect_success):
+    env = {"XDG_RUNTIME_DIR": str(private), "LC_ALL": "C.UTF-8"}
+    with subprocess.Popen([server, variant], env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True) as proc:
+        try:
+            readable, _, _ = select.select([proc.stdout], [], [], 3)
+            assert readable and proc.stdout.readline() == "lista\n"
+            env["WAYLAND_DISPLAY"] = "prueba-wayland"
+            changed = call(env, "PRUEBA-1")
+            readable, _, _ = select.select([proc.stdout], [], [], 3)
+            assert readable and proc.stdout.readline() == "evento-objetivo\n", variant
+            if expect_success:
+                assert changed.returncode == 0, (variant, changed.stderr)
+                trace = [json.loads(row) for row in changed.stdout.splitlines()]
+                assert trace[0]["nominal_millihz"] == 165_000
+                assert len(trace) > 20
+            else:
+                assert changed.returncode == 2 and not changed.stdout, variant
+            print(f"OK lote wl_output {variant}: rc={changed.returncode}, stdout={bool(changed.stdout)}")
+        finally:
+            proc.terminate()
+            proc.wait(timeout=3)
+
+
+for variant, expect_success in (("resolution", False), ("refresh", False), ("scale", False),
+                                ("repeat", True), ("atomic", True), ("incomplete", False)):
+    with tempfile.TemporaryDirectory(prefix="wayland-modo-") as directory:
+        target_mode(Path(directory), variant, expect_success)
