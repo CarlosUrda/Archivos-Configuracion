@@ -10,12 +10,12 @@
 #include "presentation-time-server-protocol.h"
 #include "xdg-shell-server-protocol.h"
 
-enum variant { BASE, HANG, RESOLUTION, REFRESH, SCALE, REPEAT, ATOMIC, INCOMPLETE, SLOW };
-static const char *names[]={"base","hang","resolution","refresh","scale","repeat","atomic","incomplete","slow"};
+enum variant { BASE, HANG, RESOLUTION, REFRESH, SCALE, REPEAT, ATOMIC, INCOMPLETE, SLOW, EMPTY, OTHER, MULTI, FIRST_FRAME, PLACEMENT_BATCH, ALL_DISCARD, PROGRESS, BAD_FLAGS, BAD_BOTH, CLOSE_FIRST, CLOSE_LAST, CLOSE_ONLY };
+static const char *names[]={"base","hang","resolution","refresh","scale","repeat","atomic","incomplete","slow","empty","other","multi","first-frame","placement-batch","all-discard","progress","bad-flags","bad-both","close-first","close-last","close-only"};
 
 struct fake {
     struct wl_display *display;
-    struct wl_resource *output,*shell,*top,*buffer,*cb,*feedback;
+    struct wl_resource *output,*second,*shell,*top,*buffer,*cb,*feedback;
     unsigned submitted;
     bool configured,entered;
     enum variant scenario;
@@ -44,6 +44,7 @@ struct later {
     struct wl_event_source *timer;
     struct timespec time;
     bool discarded;
+    enum variant scenario;
 };
 static void result_gone(struct wl_listener *listener,void *data) {
     (void)data;
@@ -55,8 +56,10 @@ static int report_result(void *data) {
     struct later *e=data;
     if (e->discarded) wp_presentation_feedback_send_discarded(e->feedback);
     else wp_presentation_feedback_send_presented(e->feedback,
-        (uint32_t)((uint64_t)e->time.tv_sec>>32),(uint32_t)e->time.tv_sec,(uint32_t)e->time.tv_nsec,
-        6060606,0,0,WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
+        (uint32_t)((uint64_t)e->time.tv_sec>>32),(uint32_t)e->time.tv_sec,
+        (e->scenario==BAD_BOTH || e->scenario==CLOSE_FIRST || e->scenario==CLOSE_LAST)?1000000000u:(uint32_t)e->time.tv_nsec,
+        6060606,0,0,(e->scenario==BAD_FLAGS || e->scenario==BAD_BOTH)?0x10u:
+        WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
     wl_resource_destroy(e->feedback);
     return 0;
 }
@@ -65,7 +68,8 @@ static void schedule_result(struct fake *f, struct wl_client *c, struct timespec
     if (!e) {wl_client_post_no_memory(c);return;}
     e->feedback=f->feedback;
     e->time=now;
-    e->discarded=f->submitted==3;
+    e->scenario=f->scenario;
+    e->discarded=f->submitted==3 || f->scenario==ALL_DISCARD;
     e->destroyed.notify=result_gone;
     wl_resource_add_destroy_listener(e->feedback,&e->destroyed);
     f->feedback=NULL;
@@ -89,18 +93,24 @@ static void commit(struct wl_client *c,struct wl_resource *r) {
           || wl_shm_buffer_get_format(b)!=WL_SHM_FORMAT_XRGB8888) {
         wl_client_post_implementation_error(c,"unexpected synthetic buffer");return;
     }
-    if (!f->entered) {wl_surface_send_enter(r,f->output);f->entered=true;}
+    if (!f->entered) {
+        if (f->scenario!=EMPTY && f->scenario!=OTHER) wl_surface_send_enter(r,f->output);
+        if (f->scenario==OTHER || f->scenario==MULTI) wl_surface_send_enter(r,f->second);
+        if (f->scenario==PLACEMENT_BATCH)
+            wl_output_send_mode(f->output,WL_OUTPUT_MODE_CURRENT,1920,1080,165000);
+        f->entered=true;
+    }
     struct timespec delay={.tv_nsec=16*1000*1000};
     nanosleep(&delay,NULL);
     struct timespec now;
     if (clock_gettime(CLOCK_MONOTONIC,&now)<0) abort();
-    if (f->cb) {
+    if (f->cb && f->scenario!=FIRST_FRAME && !(f->scenario==PROGRESS && f->feedback)) {
         wl_callback_send_done(f->cb,(uint32_t)(now.tv_nsec/1000000));
         wl_resource_destroy(f->cb);f->cb=NULL;
     }
     if (f->feedback && f->scenario!=HANG) {
         f->submitted++;
-        if (f->submitted==5 && f->scenario!=BASE && f->scenario!=SLOW) {
+        if (f->submitted==5 && f->scenario>=RESOLUTION && f->scenario<=INCOMPLETE) {
             if (f->scenario==SCALE) wl_output_send_scale(f->output,2);
             else if (f->scenario==RESOLUTION || f->scenario==INCOMPLETE)
                 wl_output_send_mode(f->output,WL_OUTPUT_MODE_CURRENT,1920,1080,165000);
@@ -117,7 +127,13 @@ static void commit(struct wl_client *c,struct wl_resource *r) {
             if (f->scenario!=INCOMPLETE) wl_output_send_done(f->output);
             puts("evento-objetivo");fflush(stdout);
         }
-        schedule_result(f,c,now);
+        /* Order is deterministic within one emitted Wayland event batch. */
+        if (f->scenario==CLOSE_FIRST || f->scenario==CLOSE_ONLY)
+            xdg_toplevel_send_close(f->top);
+        if (f->scenario!=CLOSE_ONLY)
+            schedule_result(f,c,now);
+        if (f->scenario==CLOSE_LAST)
+            xdg_toplevel_send_close(f->top);
     }
     wl_buffer_send_release(f->buffer);f->buffer=NULL;
 }
@@ -136,15 +152,22 @@ static void bind_compositor(struct wl_client *c,void *data,uint32_t version,uint
     wl_resource_set_implementation(r,&compositor,data,NULL);
 }
 static const struct wl_output_interface output={.release=destroy};
-static void bind_output(struct wl_client *c,void *data,uint32_t version,uint32_t id) {
+static void add_output(struct wl_client *c,void *data,uint32_t version,uint32_t id,bool is_second) {
     struct fake *f=data;
     struct wl_resource *r=wl_resource_create(c,&wl_output_interface,version,id);
     if (!r) {wl_client_post_no_memory(c);return;}
-    f->output=r;wl_resource_set_implementation(r,&output,data,NULL);
+    if (is_second) f->second=r; else f->output=r;
+    wl_resource_set_implementation(r,&output,data,NULL);
     wl_output_send_geometry(r,0,0,0,0,0,"","",WL_OUTPUT_TRANSFORM_NORMAL);
     wl_output_send_mode(r,WL_OUTPUT_MODE_CURRENT,2560,1440,165000);
-    wl_output_send_scale(r,1);wl_output_send_name(r,"PRUEBA-1");
+    wl_output_send_scale(r,1);wl_output_send_name(r,is_second?"PRUEBA-2":"PRUEBA-1");
     wl_output_send_description(r,"Salida sintética");wl_output_send_done(r);
+}
+static void bind_output(struct wl_client *c,void *data,uint32_t version,uint32_t id) {
+    add_output(c,data,version,id,false);
+}
+static void bind_second(struct wl_client *c,void *data,uint32_t version,uint32_t id) {
+    add_output(c,data,version,id,true);
 }
 static const struct xdg_toplevel_interface top={
     .destroy=destroy,.set_title=noop_text,.set_app_id=noop_text,
@@ -198,6 +221,8 @@ int main(int argc,char **argv) {
     if (!f.display) return 2;
     if (!wl_global_create(f.display,&wl_compositor_interface,4,&f,bind_compositor)
         || !wl_global_create(f.display,&wl_output_interface,4,&f,bind_output)
+        || ((scenario==OTHER || scenario==MULTI)
+            && !wl_global_create(f.display,&wl_output_interface,4,&f,bind_second))
         || !wl_global_create(f.display,&xdg_wm_base_interface,1,&f,bind_wm)
         || !wl_global_create(f.display,&wp_presentation_interface,2,&f,bind_present)
         || wl_display_init_shm(f.display)<0 || wl_display_add_socket(f.display,"prueba-wayland")<0) return 2;
