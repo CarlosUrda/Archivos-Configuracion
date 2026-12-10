@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from generar_fixture import cabecera, encode, presentado, rows
-from presentacion import analyze
+from presentacion import analyze, nominal_refresh_matches
 
 HERE = Path(__file__).resolve().parent
 
@@ -44,6 +44,41 @@ class PresentacionTests(unittest.TestCase):
         rep = self.run_sample([cabecera(), presentado(1, 10),
                                presentado(2, 50, output_epoch=2)])
         self.assertEqual(rep["interval_count"], 0)
+
+    def test_165_to_60_keeps_intervals_but_suppresses_nominal_proxy(self):
+        rep = self.run_sample([cabecera(),
+            presentado(1, 100, presented_ns=100000000, refresh_ns=6060606),
+            presentado(2, 106, presented_ns=106060606, refresh_ns=6060606),
+            presentado(3, 200, presented_ns=200000000, refresh_ns=16666667, output_epoch=1),
+            presentado(4, 216, presented_ns=216666667, refresh_ns=16666667, output_epoch=1)])
+        self.assertEqual(rep["interval_count"], 2)
+        self.assertEqual(rep["intervals"], {"p50_ms": 6.060606, "p95_ms": 16.666667, "p99_ms": 16.666667})
+        self.assertIsNone(rep["nominal_late_intervals_proxy"])
+
+    def test_epoch_without_frequency_change_keeps_nominal_evidence(self):
+        rep = self.run_sample([cabecera(), presentado(1, 10, flags=[]),
+            presentado(2, 16, flags=[]), presentado(3, 50, output_epoch=1, flags=[]),
+            presentado(4, 62, output_epoch=1, flags=[])])
+        self.assertEqual(rep["interval_count"], 2)
+        self.assertEqual(rep["nominal_late_intervals_proxy"], 1)
+
+    def test_unknown_feedback_is_not_a_mode_change_and_only_suppresses_proxy(self):
+        rep = self.run_sample([cabecera(), presentado(1, 10, flags=[], refresh_ns=0),
+                               presentado(2, 16, flags=[]), presentado(3, 28, flags=[])])
+        self.assertEqual(rep["interval_count"], 2)
+        self.assertIsNone(rep["nominal_late_intervals_proxy"])
+
+    def test_foreign_feedback_does_not_determine_target_nominal(self):
+        rep = self.run_sample([cabecera(), presentado(1, 10, outputs=["EXT"], refresh_ns=16666667),
+                               presentado(2, 20), presentado(3, 26)])
+        self.assertEqual(rep["nominal_late_intervals_proxy"], 0)
+
+    def test_period_representation_boundaries(self):
+        self.assertTrue(nominal_refresh_matches(16666667, 60000))
+        self.assertTrue(nominal_refresh_matches(16666805, 60000))
+        self.assertFalse(nominal_refresh_matches(16666809, 60000))
+        self.assertFalse(nominal_refresh_matches(16666667, 165000))
+        self.assertFalse(nominal_refresh_matches(0, 165000))
 
     def test_invalid_fixtures(self):
         cases = [

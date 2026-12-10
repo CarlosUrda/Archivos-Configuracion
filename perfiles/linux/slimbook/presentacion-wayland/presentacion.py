@@ -9,6 +9,7 @@ import sys
 MAX_ROWS = 20_000
 MAX_LINE = 4096
 MAX_INT = (1 << 64) - 1
+PERIOD_NUMERATOR_NS_MILLIHZ = 10**12
 FLAGS = {"vsync", "hw_clock", "hw_completion", "zero_copy", "fixed_rate", "variable_rate"}
 
 
@@ -53,6 +54,17 @@ def percentiles(ns):
             for p in (50, 95, 99)}
 
 
+def nominal_refresh_matches(refresh_ns, nominal_millihz):
+    """Allow ±0.5 mHz in the header and at most one ns in the feedback."""
+    if refresh_ns == 0:
+        return False
+    # Match the overlap of [T-1,T+1] and the periods of [f-.5,f+.5].
+    # Doubled integer products avoid floating-point rounding at the edges.
+    return ((refresh_ns - 1) * (2 * nominal_millihz - 1)
+            <= 2 * PERIOD_NUMERATOR_NS_MILLIHZ
+            <= (refresh_ns + 1) * (2 * nominal_millihz + 1))
+
+
 def analyze(stream):
     def records():
         for number in range(1, MAX_ROWS + 2):
@@ -75,7 +87,7 @@ def analyze(stream):
     nominal = integer(meta["nominal_millihz"], "nominal_millihz", 10_000, 1_000_000)
     if type(meta["fixed_refresh"]) is not bool or type(meta["submit_clock_matches"]) is not bool:
         raise ValueError("se esperaban booleanos en cabecera")
-    period = 10**12 / nominal
+    nominal_verified = meta["fixed_refresh"]
     counters = dict(rows=0, presented=0, discarded=0, discarded_target=0, otra_salida=0, ambiguas=0, sin_salida=0)
     intervals, latency = [], []
     previous_submission = previous_presented = last_epoch = None
@@ -118,7 +130,7 @@ def analyze(stream):
                 or {"fixed_rate", "variable_rate"} <= set(flags)):
             raise ValueError("flags de presentación inválidos")
         presented = integer(row["presented_ns"], "presented_ns")
-        integer(row["refresh_ns"], "refresh_ns", 0, (1 << 32) - 1)
+        refresh = integer(row["refresh_ns"], "refresh_ns", 0, (1 << 32) - 1)
         integer(row["seq"], "seq")
         if meta["submit_clock_matches"] and presented < submit:
             raise ValueError("presentación anterior al envío en el mismo reloj")
@@ -129,6 +141,7 @@ def analyze(stream):
         counters["presented"] += 1
         if "variable_rate" in flags and meta["fixed_refresh"]:
             raise ValueError("feedback VRR contradice la hipótesis de frecuencia fija")
+        nominal_verified = nominal_verified and nominal_refresh_matches(refresh, nominal)
         if previous_presented is not None:
             if presented < previous_presented:
                 raise ValueError("presentaciones desordenadas dentro de un segmento")
@@ -142,8 +155,8 @@ def analyze(stream):
             "counts": counters, "interval_count": len(intervals),
             "intervals": percentiles(intervals),
             "submit_to_present": percentiles(latency),
-            "nominal_late_intervals_proxy": (sum(ns > 1.5 * period for ns in intervals)
-                                             if intervals and meta["fixed_refresh"] else None)}
+            "nominal_late_intervals_proxy": (sum(2 * ns * nominal > 3 * PERIOD_NUMERATOR_NS_MILLIHZ for ns in intervals)
+                                             if intervals and nominal_verified else None)}
 
 
 def main():
