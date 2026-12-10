@@ -20,6 +20,9 @@ cases = [
     ('hang',4,'captura','feedback_timeout',1),
     ('bad-flags',1,'captura','flags_unknown',1),
     ('bad-both',1,'captura','timestamp_invalid',1),
+    ('close-first',1,'captura','surface_closed',1),
+    ('close-last',1,'captura','timestamp_invalid',1),
+    ('close-only',1,'captura','surface_closed',1),
 ]
 for variant, seconds, phase, cause, mask in cases:
     with tempfile.TemporaryDirectory(prefix='oe-b1-diag-') as td:

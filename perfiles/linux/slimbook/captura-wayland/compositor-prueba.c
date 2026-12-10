@@ -10,8 +10,8 @@
 #include "presentation-time-server-protocol.h"
 #include "xdg-shell-server-protocol.h"
 
-enum variant { BASE, HANG, RESOLUTION, REFRESH, SCALE, REPEAT, ATOMIC, INCOMPLETE, SLOW, EMPTY, OTHER, MULTI, FIRST_FRAME, PLACEMENT_BATCH, ALL_DISCARD, PROGRESS, BAD_FLAGS, BAD_BOTH };
-static const char *names[]={"base","hang","resolution","refresh","scale","repeat","atomic","incomplete","slow","empty","other","multi","first-frame","placement-batch","all-discard","progress","bad-flags","bad-both"};
+enum variant { BASE, HANG, RESOLUTION, REFRESH, SCALE, REPEAT, ATOMIC, INCOMPLETE, SLOW, EMPTY, OTHER, MULTI, FIRST_FRAME, PLACEMENT_BATCH, ALL_DISCARD, PROGRESS, BAD_FLAGS, BAD_BOTH, CLOSE_FIRST, CLOSE_LAST, CLOSE_ONLY };
+static const char *names[]={"base","hang","resolution","refresh","scale","repeat","atomic","incomplete","slow","empty","other","multi","first-frame","placement-batch","all-discard","progress","bad-flags","bad-both","close-first","close-last","close-only"};
 
 struct fake {
     struct wl_display *display;
@@ -57,8 +57,8 @@ static int report_result(void *data) {
     if (e->discarded) wp_presentation_feedback_send_discarded(e->feedback);
     else wp_presentation_feedback_send_presented(e->feedback,
         (uint32_t)((uint64_t)e->time.tv_sec>>32),(uint32_t)e->time.tv_sec,
-        e->scenario==BAD_BOTH?1000000000u:(uint32_t)e->time.tv_nsec,
-        6060606,0,0,e->scenario>=BAD_FLAGS?0x10u:
+        (e->scenario==BAD_BOTH || e->scenario==CLOSE_FIRST || e->scenario==CLOSE_LAST)?1000000000u:(uint32_t)e->time.tv_nsec,
+        6060606,0,0,(e->scenario==BAD_FLAGS || e->scenario==BAD_BOTH)?0x10u:
         WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
     wl_resource_destroy(e->feedback);
     return 0;
@@ -127,7 +127,13 @@ static void commit(struct wl_client *c,struct wl_resource *r) {
             if (f->scenario!=INCOMPLETE) wl_output_send_done(f->output);
             puts("evento-objetivo");fflush(stdout);
         }
-        schedule_result(f,c,now);
+        /* Order is deterministic within one emitted Wayland event batch. */
+        if (f->scenario==CLOSE_FIRST || f->scenario==CLOSE_ONLY)
+            xdg_toplevel_send_close(f->top);
+        if (f->scenario!=CLOSE_ONLY)
+            schedule_result(f,c,now);
+        if (f->scenario==CLOSE_LAST)
+            xdg_toplevel_send_close(f->top);
     }
     wl_buffer_send_release(f->buffer);f->buffer=NULL;
 }

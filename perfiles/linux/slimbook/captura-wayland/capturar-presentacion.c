@@ -259,7 +259,12 @@ static const struct xdg_surface_listener shell_events={.configure=configured};
 static void top_conf(void *p, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *states) {
     (void)p;(void)t;(void)w;(void)h;(void)states;
 }
-static void top_close(void *p, struct xdg_toplevel *t) {(void)t;((struct app *)p)->closed=true;}
+static void top_close(void *p, struct xdg_toplevel *t) {
+    (void)t;
+    struct app *a=p;
+    a->closed=true;
+    reject(a,"surface_closed");
+}
 static const struct xdg_toplevel_listener top_events={.configure=top_conf,.close=top_close};
 static void buffer_done(void *p, struct wl_buffer *b) {(void)b;((struct slot *)p)->busy=false;}
 static const struct wl_buffer_listener buffer_events={.release=buffer_done};
