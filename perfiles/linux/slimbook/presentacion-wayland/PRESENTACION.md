@@ -13,7 +13,8 @@ La muestra es artificial y regenerable con
 `python3 -B generar_fixture.py`. Debe producir tres intervalos válidos
 (p50/p95/p99: 6/12/12 ms), un intervalo nominal tardío, un descarte y siete
 presentaciones atribuibles a LCD. No es una medición del equipo.
-Se verificaron siete pruebas, incluidos trece casos inválidos.
+El ensayo de regresión incluye cambios de frecuencia, épocas y feedback desconocido,
+además de los casos inválidos originales.
 
 ## Estado de disponibilidad
 
@@ -61,6 +62,29 @@ presentaciones consecutivas de la salida, sin cruzar descartes, atribución
 ambigua, otra salida, ausencia de salida o cambio de época. El recuento
 de intervalos >1,5 veces el periodo nominal es solo un **indicador de cadencia
 de la aplicación**, no de fotogramas perdidos, ni de la causa de la demora.
+
+`nominal_late_intervals_proxy` solo se publica como número si hay intervalos
+y todas las presentaciones inequívocas de la salida acreditan una duración
+`refresh_ns` positiva y compatible con el nominal fijo de la cabecera. La
+comparación permite ±0,5 mHz por representación de frecuencia y ±1 ns por
+representación del periodo. Si falta información (`refresh_ns = 0`) o hay
+una duración incompatible, el indicador queda en `null` para el ensayo
+completo, sin rechazar el JSONL v1 ni convertir ausencia de evidencia en
+cambio de modo. La ausencia de flags no invalida por sí sola el nominal;
+el contraste explícito con feedback VRR permanece. El cambio de época por
+pertenencia no invalida el indicador cuando los periodos siguen concordando,
+pero nunca se calcula un intervalo que cruce la frontera. Los percentiles
+observados pueden contener intervalos de épocas separadas: no acreditan un
+único modo si el indicador nominal queda suprimido.
+
+Coordinación del contrato: #14 debe marcar una nueva época ante cambios de
+frecuencia, resolución o escala; el productor decide si el ensayo debe
+invalidarse por cambio de condiciones aunque el periodo no cambie. #17
+hereda esa obligación de captura. #16 ha de conservar esta comprobación al
+revalidarse sobre #11, no calcular otro umbral de cabecera sobre condiciones
+mezcladas. No se resuelve aquí la atribución de la salida ni se retargetean
+las PR derivadas.
+
 Los descartes se cuentan por separado. Sin reloj común no hay latencia;
 con reloj común se mide envío→presentación del búfer, no latencia de entrada
 a fotones. El informe no incorpora títulos de ventanas, píxeles, EDID ni
