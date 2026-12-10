@@ -10,8 +10,8 @@
 #include "presentation-time-server-protocol.h"
 #include "xdg-shell-server-protocol.h"
 
-enum variant { BASE, HANG, RESOLUTION, REFRESH, SCALE, REPEAT, ATOMIC, INCOMPLETE };
-static const char *names[]={"base","hang","resolution","refresh","scale","repeat","atomic","incomplete"};
+enum variant { BASE, HANG, RESOLUTION, REFRESH, SCALE, REPEAT, ATOMIC, INCOMPLETE, SLOW };
+static const char *names[]={"base","hang","resolution","refresh","scale","repeat","atomic","incomplete","slow"};
 
 struct fake {
     struct wl_display *display;
@@ -38,6 +38,43 @@ static void frame(struct wl_client *c, struct wl_resource *r,uint32_t id) {
     f->cb=wl_resource_create(c,&wl_callback_interface,1,id);
     if (!f->cb) wl_client_post_no_memory(c);
 }
+struct later {
+    struct wl_listener destroyed;
+    struct wl_resource *feedback;
+    struct wl_event_source *timer;
+    struct timespec time;
+    bool discarded;
+};
+static void result_gone(struct wl_listener *listener,void *data) {
+    (void)data;
+    struct later *event=wl_container_of(listener,event,destroyed);
+    if (event->timer) wl_event_source_remove(event->timer);
+    free(event);
+}
+static int report_result(void *data) {
+    struct later *e=data;
+    if (e->discarded) wp_presentation_feedback_send_discarded(e->feedback);
+    else wp_presentation_feedback_send_presented(e->feedback,
+        (uint32_t)((uint64_t)e->time.tv_sec>>32),(uint32_t)e->time.tv_sec,(uint32_t)e->time.tv_nsec,
+        6060606,0,0,WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
+    wl_resource_destroy(e->feedback);
+    return 0;
+}
+static void schedule_result(struct fake *f, struct wl_client *c, struct timespec now) {
+    struct later *e=calloc(1,sizeof(*e));
+    if (!e) {wl_client_post_no_memory(c);return;}
+    e->feedback=f->feedback;
+    e->time=now;
+    e->discarded=f->submitted==3;
+    e->destroyed.notify=result_gone;
+    wl_resource_add_destroy_listener(e->feedback,&e->destroyed);
+    f->feedback=NULL;
+    if (f->scenario!=SLOW) {report_result(e);return;}
+    e->timer=wl_event_loop_add_timer(wl_display_get_event_loop(f->display),report_result,e);
+    /* Intentional early discard: completion can arrive out of submit order. */
+    if (!e->timer || wl_event_source_timer_update(e->timer,e->discarded?1:55)<0)
+        wl_client_post_implementation_error(c,"fixture cannot schedule feedback");
+}
 static void commit(struct wl_client *c,struct wl_resource *r) {
     struct fake *f=wl_resource_get_user_data(r);
     if (!f->configured) {
@@ -63,7 +100,7 @@ static void commit(struct wl_client *c,struct wl_resource *r) {
     }
     if (f->feedback && f->scenario!=HANG) {
         f->submitted++;
-        if (f->submitted==5 && f->scenario!=BASE) {
+        if (f->submitted==5 && f->scenario!=BASE && f->scenario!=SLOW) {
             if (f->scenario==SCALE) wl_output_send_scale(f->output,2);
             else if (f->scenario==RESOLUTION || f->scenario==INCOMPLETE)
                 wl_output_send_mode(f->output,WL_OUTPUT_MODE_CURRENT,1920,1080,165000);
@@ -80,11 +117,7 @@ static void commit(struct wl_client *c,struct wl_resource *r) {
             if (f->scenario!=INCOMPLETE) wl_output_send_done(f->output);
             puts("evento-objetivo");fflush(stdout);
         }
-        if (f->submitted==3) wp_presentation_feedback_send_discarded(f->feedback);
-        else wp_presentation_feedback_send_presented(f->feedback,
-            (uint32_t)((uint64_t)now.tv_sec>>32),(uint32_t)now.tv_sec,(uint32_t)now.tv_nsec,
-            6060606,0,0,WP_PRESENTATION_FEEDBACK_KIND_HW_CLOCK|WP_PRESENTATION_FEEDBACK_KIND_VSYNC);
-        wl_resource_destroy(f->feedback);f->feedback=NULL;
+        schedule_result(f,c,now);
     }
     wl_buffer_send_release(f->buffer);f->buffer=NULL;
 }
