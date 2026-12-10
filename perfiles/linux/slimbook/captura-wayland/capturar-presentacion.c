@@ -68,6 +68,9 @@ struct app {
     int presentation_clock;
     uint64_t epoch, latest_sample;
     void *mapping;
+    const char *phase, *failure_phase, *failure;
+    uint64_t phase_start, phase_elapsed;
+    size_t diagnostic_target;
     bool configured, closed, by_frame, pacing_selected, fixed, xrgb, have_clock, synced, failed, capturing;
 };
 
@@ -85,6 +88,48 @@ static uint64_t deadline(unsigned ms) {
     return start>UINT64_MAX-span ? UINT64_MAX : start+span;
 }
 
+static bool ready_output(struct output *out);
+
+/* Diagnostics are out of band and written once; no logging on presentation callbacks. */
+static void enter_phase(struct app *a, const char *phase) {
+    a->phase=phase;
+    a->phase_start=ns(CLOCK_MONOTONIC);
+}
+static bool reject(struct app *a, const char *reason) {
+    if (!a->failure) {
+        uint64_t now=ns(CLOCK_MONOTONIC);
+        a->failure=reason;
+        a->failure_phase=a->phase;
+        a->phase_elapsed=(now!=UINT64_MAX && now>=a->phase_start) ?
+                         (now-a->phase_start)/NS_PER_MS : UINT64_MAX;
+    }
+    return false;
+}
+static const char *state_failure(struct app *a, const char *fallback) {
+    if (a->closed) return "surface_closed";
+    if (stopped) return "signal";
+    return fallback;
+}
+static bool placement_ready(struct app *a, size_t target) {
+    uint32_t mask=a->entered;
+    if (mask!=(1u<<target))
+        return reject(a, !mask?"membership_empty":
+                         (mask&(mask-1u))?"membership_multiple":"membership_other");
+    if (a->frame) return reject(a,"initial_frame_pending");
+    if (a->output[target].pending_dirty) return reject(a,"mode_batch_incomplete");
+    if (!ready_output(&a->output[target])) return reject(a,"mode_invalid");
+    return true;
+}
+static void report_failure(const struct app *a) {
+    /* Registry-local aliases represented by bit positions. No connector names or EDID. */
+    uint32_t target=a->diagnostic_target<OUTPUTS?(1u<<a->diagnostic_target):0u;
+    fprintf(stderr,"diagnostico=1 fase=%s causa=%s objetivo_mask=0x%04"PRIx32
+            " actual_mask=0x%04"PRIx32" filas=%"PRIu32" pendientes=%u pico=%u",
+            a->failure_phase,a->failure,target,a->entered,a->nrows,a->n_pending,a->peak_pending);
+    if (a->phase_elapsed!=UINT64_MAX) fprintf(stderr," fase_ms=%"PRIu64,a->phase_elapsed);
+    fputs("; descarta stdout\n",stderr);
+}
+
 static void ping(void *p, struct xdg_wm_base *wm, uint32_t serial) {
     (void)p; xdg_wm_base_pong(wm, serial);
 }
@@ -98,7 +143,7 @@ static void clock_id(void *data, struct wp_presentation *p, uint32_t id) {
     (void)p;
     struct app *a=data;
     /* This prototype only certifies a timestamp from a known common clock. */
-    if (id!=CLOCK_MONOTONIC) { a->failed=true; return; }
+    if (id!=CLOCK_MONOTONIC) { a->failed=true; reject(a,"presentation_clock"); return; }
     a->presentation_clock=(int)id;
     a->have_clock=true;
 }
@@ -136,8 +181,9 @@ static void out_done(void *data, struct wl_output *o) {
     struct output *out=find_out(a,o);
     if (!out || !out->pending_dirty) return;
     /* done publishes the complete batch, including unchanged attributes. */
-    if (a->capturing && out->target && !same_mode(out->current,out->pending))
-        a->failed=true;
+    if (a->capturing && out->target && !same_mode(out->current,out->pending)) {
+        a->failed=true; reject(a,"mode_changed");
+    }
     out->current=out->pending;
     out->pending_dirty=false;
 }
@@ -174,7 +220,7 @@ static void global(void *data, struct wl_registry *r, uint32_t name,
         if (!a->presentation || wp_presentation_add_listener(a->presentation,&presentation_events,a)<0) a->failed=true;
     } else if (!strcmp(interface,"wl_output")) {
         /* Unknown outputs cannot be silently ignored in attribution. */
-        if (version<4 || a->noutputs>=OUTPUTS || a->capturing) { a->failed=true; return; }
+        if (version<4 || a->noutputs>=OUTPUTS || a->capturing) { a->failed=true; reject(a,"output_global_unusable"); return; }
         struct output *o=&a->output[a->noutputs++];
         o->id=name;
         /* wl_output.scale defaults to 1 if not explicitly advertised. */
@@ -187,14 +233,16 @@ static void global_removed(void *data, struct wl_registry *r, uint32_t name) {
     (void)r;
     struct app *a=data;
     if (name==a->compositor_id || name==a->shm_id || name==a->wm_id || name==a->presentation_id)
-        a->failed=true;
-    for (uint32_t i=0; i<a->noutputs; i++) if (a->output[i].id==name) a->failed=true;
+        { a->failed=true; reject(a,"global_removed"); }
+    for (uint32_t i=0; i<a->noutputs; i++) if (a->output[i].id==name) {
+        a->failed=true; reject(a,"output_removed");
+    }
 }
 static const struct wl_registry_listener registry_events={.global=global,.global_remove=global_removed};
 
 static void membership(struct app *a, struct wl_output *o, bool enter) {
     struct output *out=find_out(a,o);
-    if (!out) { a->failed=true; return; }
+    if (!out) { a->failed=true; reject(a,"membership_unknown_output"); return; }
     if (out->entered==enter) return;
     out->entered=enter;
     uint32_t mask=1u<<(unsigned)(out-a->output);
@@ -249,14 +297,14 @@ static void feedback_presented(void *p, struct wp_presentation_feedback *f,
     struct app *a=pending->app;
     struct row *r=&a->rows[pending->index];
     uint64_t sec=((uint64_t)hi<<32)|lo;
-    if (nsec>=NS_PER_SEC || sec>(UINT64_MAX-nsec)/NS_PER_SEC) a->failed=true;
+    if (nsec>=NS_PER_SEC || sec>(UINT64_MAX-nsec)/NS_PER_SEC) { a->failed=true; reject(a,"timestamp_invalid"); }
     else {
         r->presented=sec*NS_PER_SEC+nsec;
-        if (r->presented<r->submit) a->failed=true;
+        if (r->presented<r->submit) { a->failed=true; reject(a,"timestamp_before_submit"); }
     }
     r->refresh=refresh;r->flags=flags;r->seq=((uint64_t)seq_hi<<32)|seq_lo;
     /* Pinned protocol recognizes four flags; don't silently drop extensions. */
-    if (flags & ~UINT32_C(0x0f)) a->failed=true;
+    if (flags & ~UINT32_C(0x0f)) { a->failed=true; reject(a,"flags_unknown"); }
     feedback_finish(pending,f);
 }
 static void feedback_discarded(void *p, struct wp_presentation_feedback *f) {
@@ -276,7 +324,7 @@ static int dispatch_until_event(struct app *a, uint64_t end) {
     if (wl_display_prepare_read(a->display)!=0)
         return -1; /* single-threaded event loop: no other reader or dispatcher */
     int flush=wl_display_flush(a->display);
-    if (flush<0 && errno!=EAGAIN) { wl_display_cancel_read(a->display); return -1; }
+    if (flush<0 && errno!=EAGAIN) { wl_display_cancel_read(a->display); reject(a,"wayland_flush"); return -1; }
     uint64_t now=ns(CLOCK_MONOTONIC);
     if (now>=end) { wl_display_cancel_read(a->display); return 0; }
     uint64_t delta=end-now;
@@ -404,7 +452,7 @@ static bool emit(struct app *a, size_t target) {
     uint32_t attributable=0;
     for (uint32_t i=0;i<a->nrows;i++)
         if (!a->rows[i].discarded && a->rows[i].outputs==(1u<<target)) attributable++;
-    if (!attributable) return false;
+    if (!attributable) return reject(a,"no_attributable_presentation");
     printf("{\"schema\":1,\"output\":\"OBJETIVO\",\"nominal_millihz\":%"PRId32
            ",\"fixed_refresh\":%s,\"submit_clock_matches\":true",
            a->output[target].current.mhz,a->fixed?"true":"false");
@@ -417,6 +465,8 @@ static bool emit(struct app *a, size_t target) {
 
 static bool run(struct app *a) {
     /* Keep this executable explicit: never attach to an implicit session. */
+    a->diagnostic_target=OUTPUTS;
+    enter_phase(a,"conexion");
     const char *socket=getenv("WAYLAND_DISPLAY");
     if (!socket || !*socket || getenv("WAYLAND_SOCKET")) return false;
     a->display=wl_display_connect(socket);
@@ -427,7 +477,11 @@ static bool run(struct app *a) {
         || !a->compositor || !a->shm || !a->wm || !a->presentation
         || !a->have_clock || !a->xrgb) return false;
     size_t target=target_index(a);
-    if (target>=OUTPUTS || !ready_output(&a->output[target])) return false;
+    a->diagnostic_target=target;
+    if (target>=OUTPUTS) return reject(a,"target_missing_or_ambiguous");
+    if (!ready_output(&a->output[target])) return reject(a,
+        a->output[target].pending_dirty?"mode_batch_incomplete":"mode_invalid");
+    enter_phase(a,"preparacion");
     a->surface=wl_compositor_create_surface(a->compositor);
     if (!a->surface || wl_surface_add_listener(a->surface,&surface_events,a)<0) return false;
     a->shell_surface=xdg_wm_base_get_xdg_surface(a->wm,a->surface);
@@ -442,32 +496,46 @@ static bool run(struct app *a) {
     if (!wait_flag(a,&a->configured,deadline(SESSION_TIMEOUT_MS))
         || !make_buffers(a) || !draw(a,false)) return false;
     fprintf(stderr,"Coloca la ventana enteramente en la pantalla elegida (%u s).\n",a->countdown);
+    enter_phase(a,"colocacion");
     uint64_t start=deadline(a->countdown*1000u);
-    while (ns(CLOCK_MONOTONIC)<start) if (dispatch_until_event(a,start)<0) return false;
-    if (a->entered!=(1u<<target) || a->frame || !ready_output(&a->output[target])) return false;
+    while (ns(CLOCK_MONOTONIC)<start)
+        if (dispatch_until_event(a,start)<0) return reject(a,state_failure(a,"wayland_dispatch"));
+    if (!placement_ready(a,target)) return false;
+    enter_phase(a,"captura");
     a->capturing=true;
     uint64_t end=deadline(a->elapsed_seconds*1000u), last_progress=ns(CLOCK_MONOTONIC);
     while (ns(CLOCK_MONOTONIC)<end) {
         if (!a->frame && a->n_pending<a->pending_limit && free_slot(a)) {
-            if (!draw(a,true)) return false;
+            if (!draw(a,true)) return reject(a,"submit_failed");
             last_progress=a->latest_sample;
         }
         uint64_t guard=last_progress+(uint64_t)RESULT_TIMEOUT_MS*NS_PER_MS;
+        bool pending_deadline=false;
         for (size_t j=0;j<PENDING_LIMIT;j++) if (a->pending[j].obj) {
             uint64_t bound=a->rows[a->pending[j].index].submit+(uint64_t)RESULT_TIMEOUT_MS*NS_PER_MS;
-            if (bound<guard) guard=bound;
+            if (bound<=guard) {guard=bound; pending_deadline=true;}
         }
-        if (ns(CLOCK_MONOTONIC)>=guard) return false;
-        if (dispatch_until_event(a,guard<end?guard:end)<0) return false;
+        if (ns(CLOCK_MONOTONIC)>=guard)
+            return reject(a,pending_deadline?"feedback_timeout":"progress_timeout");
+        if (dispatch_until_event(a,guard<end?guard:end)<0)
+            return reject(a,state_failure(a,"wayland_dispatch"));
     }
+    enter_phase(a,"drenaje");
     uint64_t drain=deadline(RESULT_TIMEOUT_MS);
     while (a->n_pending) {
-        if (ns(CLOCK_MONOTONIC)>=drain || dispatch_until_event(a,drain)<=0) return false;
+        if (ns(CLOCK_MONOTONIC)>=drain) return reject(a,"drain_timeout");
+        int activity=dispatch_until_event(a,drain);
+        if (activity<=0) return reject(a,activity==0?"drain_timeout":state_failure(a,"wayland_dispatch"));
     }
     /* Process queued output batches while the capture is still guarded. */
+    enter_phase(a,"sincronizacion");
     if (a->failed || a->closed || stopped || !bounded_sync(a)
-        || a->failed || a->closed || stopped || !ready_output(&a->output[target])) return false;
-    return emit(a,target);
+        || a->failed || a->closed || stopped) return reject(a,state_failure(a,"final_sync_failed"));
+    if (!ready_output(&a->output[target])) return reject(a,
+        a->output[target].pending_dirty?"mode_batch_incomplete":"mode_invalid");
+    enter_phase(a,"emision");
+    if (!emit(a,target)) return reject(a,"stdout_failed");
+    return true;
 }
 
 static bool number(const char *text, unsigned min, unsigned max, unsigned *out) {
@@ -531,10 +599,10 @@ int main(int argc, char **argv) {
     if (sigaction(SIGINT,&action,NULL)<0 || sigaction(SIGTERM,&action,NULL)<0
         || signal(SIGPIPE,SIG_IGN)==SIG_ERR) {free(a);return 2;}
     bool ok=run(a);
-    cleanup(a);free(a);
     if (!ok) {
-        fputs("captura inválida: comprueba sesión, protocolos, salida única, reloj, cierre o timeout; descarta stdout\n",stderr);
-        return 2;
+        reject(a,state_failure(a,"setup_failed"));
+        report_failure(a);
     }
-    return 0;
+    cleanup(a);free(a);
+    return ok?0:2;
 }
