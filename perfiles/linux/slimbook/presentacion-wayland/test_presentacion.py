@@ -143,6 +143,21 @@ class PresentacionTests(unittest.TestCase):
                     self.assertEqual(report["nominal_late_intervals_proxy"], None if change else 0)
                     self.assertEqual({key: report[key] for key in original}, original)
 
+    def test_peak_cannot_exceed_resolved_commits(self):
+        for size in (1, 2, 3, 4):
+            with self.subTest(size=size):
+                values = [cabecera()] + [presentado(n, n*10) for n in range(1, size+1)]
+                original = self.run_sample(values)
+                self.assertNotIn("max_pending_feedbacks", original)
+                values[0].update(pacing="frame", max_pending_feedbacks=3)
+                if size < 3:
+                    with self.assertRaisesRegex(ValueError, "commits resueltos"):
+                        self.run_sample(values)
+                else:
+                    report = self.run_sample(values)
+                    self.assertEqual(report["max_pending_feedbacks"], 3)
+                    self.assertEqual({k: report[k] for k in original}, original)
+
     def test_command_line_artificial_fixture(self):
         run = subprocess.run([sys.executable, "-B", str(HERE / "presentacion.py"),
                               str(HERE / "prueba-presentacion.jsonl")],

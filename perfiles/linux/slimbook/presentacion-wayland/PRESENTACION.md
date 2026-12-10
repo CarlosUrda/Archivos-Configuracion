@@ -125,3 +125,26 @@ ni latencia de entrada. Las consultas de metadatos de pantallas tampoco.
 Fuentes primarias: [protocolo Wayland](https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/presentation-time/presentation-time.xml),
 [KWin v6.6.7, feedback](https://raw.githubusercontent.com/KDE/kwin/v6.6.7/src/wayland/presentationtime.cpp),
 [KWin v6.6.7, compositor](https://raw.githubusercontent.com/KDE/kwin/v6.6.7/src/compositor.cpp).
+
+### Extensión opcional de ritmo en la cabecera v1
+
+Una traza v1 clásica no contiene estas etiquetas y conserva el informe anterior.
+Una traza v1 etiquetada incluye **ambas** claves: `pacing` es `feedback` o `frame`;
+`max_pending_feedbacks` es un entero (no booleano), exactamente 1 en `feedback`
+y de 1 a 3 en `frame`, nunca superior al total de filas resueltas del ensayo
+(`presented` y `discarded`, independientemente de su atribución).
+Es el máximo observado por el capturador de feedbacks pendientes, no su límite
+configurado; la traza no registra las transiciones suficientes para reconstruir
+la ocupación exacta. La guarda es una condición necesaria, no una prueba
+de que el pico declarado se observó.
+
+El informe etiquetado añade esos dos metadatos,
+`attributed_submit_interval_count` y `attributed_submit_intervals` (p50/p95/p99
+en ms, o null sin intervalos). Son diferencias de `submit_ns` entre dos
+filas consecutivas atribuidas inequívocamente a la salida, incluidos descartes
+atribuibles; no cruzan cambios de época ni filas de otra salida, ambiguas o
+sin salida. No son intervalos de presentación ni latencia de envío a presentación;
+esos campos y el indicador nominal conservan su propio contrato.
+La compatibilidad es unilateral: este analizador admite trazas clásicas y
+etiquetadas; un analizador v1 anterior que exige la cabecera exacta rechaza
+la ampliada. No se altera el esquema de las filas.

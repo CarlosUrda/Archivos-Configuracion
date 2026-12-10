@@ -162,6 +162,8 @@ def analyze(stream):
         previous_presented = presented
         if meta["submit_clock_matches"]:
             latency.append(presented - submit)
+    if tagged and peak > counters["rows"]:
+        raise ValueError("pico de feedbacks superior al número de commits resueltos")
     if not counters["presented"]:
         raise ValueError("sin presentaciones atribuibles a la salida")
     report = {"schema": 1, "output": output, "nominal_millihz": nominal,
