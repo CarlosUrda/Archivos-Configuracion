@@ -35,7 +35,9 @@ def run(root):
         payload = os.urandom(2048)
         for it in range(5):
             with sqlite3.connect(path / f"synthetic{it}.db", isolation_level=None) as conn:
-                assert conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+                mode = conn.execute("PRAGMA journal_mode=WAL").fetchone()
+                if mode != ("wal",):
+                    raise RuntimeError(f"No se pudo habilitar SQLite WAL: {mode!r}")
                 conn.execute("PRAGMA synchronous=FULL")
                 conn.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, payload BLOB)")
                 for i in range(64):
