@@ -21,22 +21,43 @@ IPC_CASES = ("per-item", "batches")
 def read(path):
     return Path(path).read_text().strip()
 
-def choose_pair():
-    affin = sorted(os.sched_getaffinity(0))
+def cpu_mask(value):
+    """Normaliza las listas sysfs (p. ej. 0-1,8,9) como conjuntos."""
+    cpus = set()
+    for part in value.split(","):
+        left, sep, right = part.partition("-")
+        start, end = int(left), int(right if sep else left)
+        if not 0 <= start <= end <= 65535:
+            raise ValueError("Intervalo de CPU inválido")
+        cpus.update(range(start, end + 1))
+    return frozenset(cpus)
+
+def choose_pair(sysfs=Path("/sys/devices/system/cpu")):
     topo = {}
-    for i in affin:
-        root = Path(f"/sys/devices/system/cpu/cpu{i}")
-        sibling = read(root / "topology/thread_siblings_list")
-        llc = read(root / "cache/index3/shared_cpu_list")
-        cl = int(read(root / "cache/index3/coherency_line_size"))
-        if cl != 64:
-            raise RuntimeError("La prueba C presupone línea de coherencia de 64 bytes")
-        topo[i] = sibling,llc
-    for a in affin:
-        for b in affin:
-            if a<b and topo[a][1]==topo[b][1] and topo[a][0]!=topo[b][0]:
-                return a,b
-    raise RuntimeError("No hay dos núcleos físicos accesibles que compartan L3")
+    for cpu in sorted(os.sched_getaffinity(0)):
+        root = sysfs / f"cpu{cpu}"
+        try:
+            siblings = cpu_mask(read(root / "topology/thread_siblings_list"))
+            l3 = set()
+            for index in (root / "cache").glob("index[0-9]*"):
+                if int(read(index / "level")) != 3:
+                    continue
+                domain = cpu_mask(read(index / "shared_cpu_list"))
+                line = int(read(index / "coherency_line_size"))
+                l3.add((domain, line))
+            if len(l3) != 1:
+                continue
+            domain, line = next(iter(l3))
+            if line == 64 and cpu in siblings and siblings <= domain:
+                topo[cpu] = siblings, domain
+        except (OSError, ValueError):
+            # Una CPU sin evidencia completa no permite acreditar un par.
+            continue
+    for a, (siblings_a, domain_a) in topo.items():
+        for b, (siblings_b, domain_b) in topo.items():
+            if a < b and domain_a == domain_b and not siblings_a & siblings_b:
+                return a, b
+    raise RuntimeError("No hay dos núcleos físicos accesibles con L3 común acreditado y línea de 64 bytes")
 
 def scalar(job):
     start,n = job

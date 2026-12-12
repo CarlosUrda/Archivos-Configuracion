@@ -13,9 +13,11 @@ timeout 15s env PYTHONDONTWRITEBYTECODE=1 python3 -B medir-patrones.py --repetic
 
 Ejecutar en una ventana sin operaciones sensibles. Compila en un temporal propio, genera datos deterministas, máximo dos trabajadores por ejecución. Se mantienen los mismos datos, se alterna orden directo/inverso y se comprueba la suma esperada **en cada caso**. Las medidas C incluyen creación y join de hilos en los cinco casos concurrentes; no incluyen compilación ni generación de datos. El cronómetro de Python excluye el primer envío al pool de procesos, medido aparte; incluye envío, ejecución y retorno de cada lote de trabajo. No hay una prueba de concurrencia multiproyecto, turbo sostenido, energía, frecuencia efectiva ni montaje. Evitar procesos de fondo para comparar repeticiones.
 
+El selector busca el nivel 3 por el atributo `level` de sysfs, no por el número de índice. Sólo acepta CPU con dominio L3 y máscaras de hilos hermanos coherentes, y una línea de 64 B acreditada en ambas. `prueba-patrones.py` comprueba este contrato con topología simulada, sin ejecutar el banco.
+
 ## Observaciones de la tanda
 
-09-12-2026 00:48:52 UTC. Slimbook Ryzen 7 5700U, Liquorix 7.3.6-1, compilador 15.2, CPython 3.14.4 con GIL activo. Cinco muestras por modo, unos tres segundos totales en esa tanda incluyendo orquestación y compilación. Resultados exactos y rangos en `muestras-patrones.json`. Tiempos medianos de pared; cinco observaciones permiten estimar escala y dispersión, no p95 fiable.
+09-12-2026 00:48:52 UTC. Slimbook Ryzen 7 5700U, Liquorix 7.3.6-1, compilador 15.2, CPython 3.14.4 con GIL activo. Cinco muestras por modo, unos tres segundos totales en esa tanda incluyendo orquestación y compilación. Resultados exactos y rangos en `muestras-patrones.json`. Tiempos medianos de pared; cinco observaciones permiten estimar escala y dispersión, no p95 fiable. La corrección del selector es posterior: no se repitió la tanda ni se revalidó retrospectivamente su topología.
 
 | Caso | Mediana | Interpretación dentro de este banco |
 |---|---:|---|
