@@ -18,7 +18,78 @@ def txt(name):
         return None
 
 def matching_args(text):
-    return [word for word in re.split(r'[\s"]+', text) if SAFE.fullmatch(word)]
+    """Match complete words only; quotes in an unrelated value stay in its word."""
+    if text is None or not text.strip():
+        return None
+    words = []
+    word = []
+    quote = None
+    escaped = False
+    for ch in text:
+        if escaped:
+            word.append(ch)
+            escaped = False
+        elif ch == "\\" and quote != "'":
+            word.append(ch)
+            escaped = True
+        elif quote:
+            word.append(ch)
+            if ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            word.append(ch)
+            quote = ch
+        elif ch.isspace():
+            if word:
+                words.append("".join(word))
+                word.clear()
+        else:
+            word.append(ch)
+    if quote or escaped:
+        return None
+    if word:
+        words.append("".join(word))
+    return [word for word in words if SAFE.fullmatch(word)]
+
+
+def compiled(config, key):
+    """No entry is not equivalent to an explicitly disabled symbol."""
+    if config is None:
+        return None
+    enabled = re.findall(rf"^{key}=([^\r\n]*)$", config, re.M)
+    disabled = re.findall(rf"^# {key} is not set$", config, re.M)
+    if len(enabled) + len(disabled) != 1:
+        return None
+    if disabled or enabled == ["n"]:
+        return False
+    return True if enabled in (["y"], ["m"]) else None
+
+
+def build_arguments(config):
+    if config is None:
+        return None
+    raw = re.findall(r"^CONFIG_CMDLINE=([^\r\n]*)$", config, re.M)
+    if len(raw) != 1:
+        return None
+    # Remove only the Kconfig string's wrapper and its escaping, not inner quotes.
+    wrapped = re.fullmatch(r'"((?:[^"\\]|\\["\\])*)"', raw[0])
+    if not wrapped:
+        return None
+    payload = re.sub(r'\\(["\\])', r'\1', wrapped[1])
+    return matching_args(payload) if payload.strip() else []
+
+
+def grub_arguments(source):
+    if source is None or not source.strip():
+        return None
+    words = []
+    for line in source.splitlines():
+        if re.match(r"\s*linux(?:efi)?\s+", line):
+            args = matching_args(line)
+            if args is None:
+                return None
+            words.extend(args)
+    return list(dict.fromkeys(words))
 
 def boot_state(source):
     if source is None or not source.startswith("# GRUB Environment Block\n"):
@@ -63,17 +134,14 @@ def service_state(unit):
 
 def main():
     release = os.uname().release
-    config = txt(f"/boot/config-{release}") or ""
-    cmdline = next((line for line in config.splitlines() if line.startswith("CONFIG_CMDLINE=")), "")
+    config = txt(f"/boot/config-{release}")
     grub = txt("/boot/grub/grub.cfg")
-    active = txt("/proc/cmdline") or ""
-    compiled = lambda k: re.search(rf"^{k}=([ym])$",config,re.M) is not None
-    limits = {"build_arguments": matching_args(cmdline.partition("=")[2]),
-              "grub_arguments": None if grub is None else list(dict.fromkeys(w for l in grub.splitlines()
-                       if re.match(r"\s*linux(?:efi)?\s+", l) for w in matching_args(l))),
+    active = txt("/proc/cmdline")
+    limits = {"build_arguments": build_arguments(config),
+              "grub_arguments": grub_arguments(grub),
               "effective_arguments": matching_args(active),
-              "amd_pstate_compiled": compiled("CONFIG_X86_AMD_PSTATE"),
-              "cmdline_override": compiled("CONFIG_CMDLINE_OVERRIDE")}
+              "amd_pstate_compiled": compiled(config, "CONFIG_X86_AMD_PSTATE"),
+              "cmdline_override": compiled(config, "CONFIG_CMDLINE_OVERRIDE")}
     print(json.dumps({"kernel":release, "arguments":limits, "cpufreq":cpufreq(),
                       "boost":(txt("/sys/devices/system/cpu/cpufreq/boost") or "").strip() or None,
                       "daemon":daemon_log(), "grub_timers":timer_branches(grub),
