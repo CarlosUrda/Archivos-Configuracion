@@ -74,11 +74,29 @@ def probe(perf, events, scope=()):
     def canonical(event):
         # perf puede añadir el modificador u por política al nombre de un alias PMU.
         return event[:-1] if event.endswith("/u") else event
-    usable = (set(events.split(",")) == {canonical(row["event"]) for row in rows}
-              and all(not row["value"].startswith("<") for row in rows))
+    requested = events.split(",")
+    valid_rows = []
+    for row in rows:
+        runtime = row["counter_runtime_ns"].strip()
+        percent = row["counter_running_percent"].strip()
+        valid = (not row["value"].startswith("<")
+                 and re.fullmatch(r"[0-9]+", runtime) is not None
+                 and any(c != "0" for c in runtime)
+                 and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", percent) is not None
+                 and 0 < float(percent) <= 100)
+        row["valid_measurement"] = valid
+        if valid:
+            valid_rows.append(row)
+    observed = [canonical(row["event"]) for row in rows]
+    usable = (len(observed) == len(requested) == len(set(requested))
+              and set(observed) == set(requested))
+    usable = usable and len(valid_rows) == len(rows)
     state = "counted" if result.returncode == 0 and usable else (
         "uncounted_or_unsupported" if result.returncode == 0 else classify(result.stderr))
-    return {"result":state, "returncode":result.returncode, "rows":rows}
+    coverage = min(float(row["counter_running_percent"]) for row in valid_rows) if state == "counted" else None
+    return {"result":state, "returncode":result.returncode, "rows":rows,
+            "minimum_running_percent":coverage}
+
 
 def package_configs():
     rows = {}

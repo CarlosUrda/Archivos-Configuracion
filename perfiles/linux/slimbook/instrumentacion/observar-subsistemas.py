@@ -29,8 +29,8 @@ def cpu_view():
         f=line.split()
         if f and re.fullmatch(r'cpu[0-9]+',f[0]):
             fields=list(map(number,f[1:9]))
-            if len(fields)==8 and all(x is not None for x in fields):
-                out[f[0]]={'busy_ticks':sum(fields)-fields[3]-fields[4],'iowait_ticks':fields[4],'total_ticks':sum(fields)}
+            if len(fields)==8 and all(x is not None and x>=0 for x in fields):
+                out[f[0]]={'busy_ticks':sum(fields)-fields[3]-fields[4],'iowait_ticks':fields[4],'total_ticks':sum(fields),'fields':fields}
     return out
 def sample():
     disks={}
@@ -64,11 +64,23 @@ def report(a,b,duration):
     net=[]
     for k,v in b['net'].items():
         net.append({**{q:x for q,x in v.items() if q!='stats'},'delta':diff(a['net'].get(k,{}).get('stats',{}),v['stats'])})
-    dticks={k:diff(a['cpus'].get(k,{}),v) for k,v in b['cpus'].items()}
-    busy=[100*x['busy_ticks']/x['total_ticks'] for x in dticks.values()
-          if x['busy_ticks'] is not None and x['total_ticks']]
+    cpus=a['cpus'].keys() | b['cpus'].keys()
+    busy=[]
+    for cpu in sorted(cpus):
+        start=a['cpus'].get(cpu)
+        end=b['cpus'].get(cpu)
+        if not start or not end:
+            continue
+        deltas=[y-x for x,y in zip(start['fields'],end['fields'])]
+        if len(deltas)!=8 or any(x<0 for x in deltas):
+            continue
+        total=sum(deltas)
+        work=total-deltas[3]-deltas[4]
+        if total>0 and 0<=work<=total:
+            busy.append(100*work/total)
     return {'elapsed_s':round(duration,3),'cpu_busy_pct_mean':round(sum(busy)/len(busy),2) if busy else None,
             'cpu_busy_pct_max':round(max(busy),2) if busy else None,
+            'cpu_coverage':{'valid':len(busy),'observed':len(cpus)},
             'tcp_delta':diff(a['tcp'],b['tcp']),'vm_delta':diff(a['vm'],b['vm']),
             'nvme':disks,'hardware_net':net,'psi':b['psi'],'meminfo_KiB':b['meminfo_KiB'],
             'cgroup_controllers':b['cgroup_controllers'],'cgroup_subtree':b['cgroup_subtree']}
