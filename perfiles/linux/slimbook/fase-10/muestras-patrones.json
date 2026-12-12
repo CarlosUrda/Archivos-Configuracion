@@ -1,0 +1,175 @@
+{
+  "muestras": 5,
+  "kernel": "7.3.6-1-liquorix-amd64",
+  "python": "3.14.4",
+  "gil": true,
+  "compilador": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "afinidad": {
+    "fisicos_distintos": true,
+    "l3_compartido": true,
+    "trabajadores_max": 2
+  },
+  "c": {
+    "aligned": {
+      "muestras_ns": [
+        2206558,
+        2136992,
+        2045146,
+        1892603,
+        2167933
+      ],
+      "mediana_ns": 2136992,
+      "min_ns": 1892603,
+      "max_ns": 2206558
+    },
+    "batched": {
+      "muestras_ns": [
+        1600859,
+        1447618,
+        1468501,
+        1300802,
+        1517113
+      ],
+      "mediana_ns": 1468501,
+      "min_ns": 1300802,
+      "max_ns": 1600859
+    },
+    "cols": {
+      "muestras_ns": [
+        14478058,
+        14463809,
+        14432798,
+        14466184,
+        14499570
+      ],
+      "mediana_ns": 14466184,
+      "min_ns": 14432798,
+      "max_ns": 14499570
+    },
+    "packed": {
+      "muestras_ns": [
+        5517094,
+        5367136,
+        5248049,
+        5729913,
+        5604750
+      ],
+      "mediana_ns": 5517094,
+      "min_ns": 5248049,
+      "max_ns": 5729913
+    },
+    "private": {
+      "muestras_ns": [
+        1514040,
+        1420657,
+        1334258,
+        1408364,
+        1217826
+      ],
+      "mediana_ns": 1408364,
+      "min_ns": 1217826,
+      "max_ns": 1514040
+    },
+    "rows": {
+      "muestras_ns": [
+        637828,
+        680155,
+        664440,
+        668910,
+        618482
+      ],
+      "mediana_ns": 664440,
+      "min_ns": 618482,
+      "max_ns": 680155
+    },
+    "shared": {
+      "muestras_ns": [
+        11344580,
+        12030184,
+        12204518,
+        11682493,
+        12077259
+      ],
+      "mediana_ns": 12030184,
+      "min_ns": 11344580,
+      "max_ns": 12204518
+    }
+  },
+  "python_cpu": {
+    "processes": {
+      "muestras_ns": [
+        65935308,
+        71099752,
+        72203029,
+        64892513,
+        68591248
+      ],
+      "mediana_ns": 68591248,
+      "min_ns": 64892513,
+      "max_ns": 72203029
+    },
+    "serial": {
+      "muestras_ns": [
+        134328338,
+        129157260,
+        128516077,
+        131083664,
+        130384860
+      ],
+      "mediana_ns": 130384860,
+      "min_ns": 128516077,
+      "max_ns": 134328338
+    },
+    "threads": {
+      "muestras_ns": [
+        152057982,
+        157397738,
+        152951720,
+        160067715,
+        151753521
+      ],
+      "mediana_ns": 152951720,
+      "min_ns": 151753521,
+      "max_ns": 160067715
+    }
+  },
+  "python_ipc": {
+    "batches": {
+      "muestras_ns": [
+        1620205,
+        1561186,
+        1430295,
+        1296891,
+        835421
+      ],
+      "mediana_ns": 1430295,
+      "min_ns": 835421,
+      "max_ns": 1620205
+    },
+    "per-item": {
+      "muestras_ns": [
+        49318862,
+        44089532,
+        42335990,
+        40457776,
+        41512930
+      ],
+      "mediana_ns": 42335990,
+      "min_ns": 40457776,
+      "max_ns": 49318862
+    }
+  },
+  "primer_envio_pool_ns": 146167216,
+  "ipc_pickle_payload_bytes_sin_envoltura": {
+    "por_elemento": 3830,
+    "lotes": 887
+  },
+  "sumas": {
+    "c": {
+      "contadores": 76566256,
+      "localidad": 133816358
+    },
+    "python_cpu": 56087735,
+    "python_ipc": 8570496
+  }
+}
