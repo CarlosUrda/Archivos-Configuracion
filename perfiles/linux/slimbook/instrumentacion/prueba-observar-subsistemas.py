@@ -38,4 +38,10 @@ class Counters(unittest.TestCase):
         self.assertIsNone(unchanged["cpu_busy_pct_mean"])
         self.assertEqual(unchanged["cpu_coverage"],{"valid":0,"observed":2})
 
+    def test_invalid_cpu_in_both_samples_remains_observed(self):
+        result=self.cpu_report("cpu0 100 0 0 100 10 0 0 0\ncpu1 bad 0 0 10 0 0 0 0",
+                               "cpu0 110 0 0 110 10 0 0 0\ncpu1 bad 0 0 20 0 0 0 0")
+        self.assertEqual(result["cpu_busy_pct_mean"],50)
+        self.assertEqual(result["cpu_coverage"],{"valid":1,"observed":2})
+
 if __name__=='__main__':unittest.main()

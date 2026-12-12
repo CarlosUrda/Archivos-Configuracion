@@ -62,5 +62,12 @@ class ParseTests(unittest.TestCase):
         self.assertNotEqual(self.probe_output(alias, "msr/aperf/,msr/mperf/")["result"], "counted")
         self.assertNotEqual(self.probe_output(alias, "msr/aperf/", 1)["result"], "counted")
 
+    def test_identifiable_duplicate_with_invalid_value_counts(self):
+        result = self.probe_output("0;;cycles:u;100;100;;\nredacted-fixture;;cycles:u;100;100;;")
+        self.assertEqual(result["result"], "uncounted_or_unsupported")
+        self.assertIsNone(result["minimum_running_percent"])
+        self.assertEqual(len(result["rows"]), 2)
+        self.assertNotIn("redacted-fixture", repr(result))
+
 if __name__ == "__main__":
     unittest.main()

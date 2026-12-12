@@ -46,6 +46,10 @@ def parse_perf(data):
         if re.fullmatch(r"(?:\d+(?:\.\d+)?|<not counted>|<not supported>)", value):
             rows.append(dict(event=p[2], value=value, unit=p[1],
                              counter_runtime_ns=p[3], counter_running_percent=p[4]))
+        else:
+            # La fila cuenta para la cardinalidad, pero no se publica su valor arbitrario.
+            rows.append(dict(event=p[2], value=None, unit="",
+                             counter_runtime_ns="", counter_running_percent=""))
     return rows
 
 def classify(error):
@@ -79,7 +83,7 @@ def probe(perf, events, scope=()):
     for row in rows:
         runtime = row["counter_runtime_ns"].strip()
         percent = row["counter_running_percent"].strip()
-        valid = (not row["value"].startswith("<")
+        valid = (row["value"] is not None and not row["value"].startswith("<")
                  and re.fullmatch(r"[0-9]+", runtime) is not None
                  and any(c != "0" for c in runtime)
                  and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", percent) is not None

@@ -31,6 +31,8 @@ def cpu_view():
             fields=list(map(number,f[1:9]))
             if len(fields)==8 and all(x is not None and x>=0 for x in fields):
                 out[f[0]]={'busy_ticks':sum(fields)-fields[3]-fields[4],'iowait_ticks':fields[4],'total_ticks':sum(fields),'fields':fields}
+            else:
+                out[f[0]]=None  # Observada, sin muestra válida.
     return out
 def sample():
     disks={}
