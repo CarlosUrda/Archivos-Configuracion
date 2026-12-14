@@ -1,0 +1,3 @@
+# Registro de reservas opcional
+# Estado: INACTIVO; sin reservas iniciales.
+# Formato operativo pendiente de aprobación antes de activar.
