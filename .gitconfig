@@ -62,6 +62,9 @@
     default = upstream
     gpgSign = false
 
+[tag]
+    gpgSign = false
+
 [http]
     sslVerify = true
 

@@ -1,6 +1,6 @@
 # Configuración común de Git en Linux
 
-Esta revisión unifica la configuración histórica de este repositorio con las dos copias coincidentes de gitconfig-comun preparadas el 01/12/2026 para Lenovo y Slimbook. No constituye una lectura de los archivos actualmente instalados en los ordenadores. La firma se deja desactivada por defecto porque posteriormente se indicó que las claves se habían eliminado y debían recuperarse. No se incluyen identidades, tokens ni claves privadas en la versión pública.
+Esta revisión unifica la configuración histórica de este repositorio con las dos copias coincidentes de gitconfig-comun preparadas el 01/12/2026 para Lenovo y Slimbook. No constituye una lectura de los archivos actualmente instalados en los ordenadores. La firma automática local queda desactivada para commits, pushes y etiquetas hasta una futura autorización expresa del propietario. No se incluyen identidades, tokens ni claves privadas en la versión pública.
 
 ## Archivos
 
@@ -21,7 +21,7 @@ Esta revisión unifica la configuración histórica de este repositorio con las 
 | Push | push.default=upstream conserva el comportamiento histórico; solo es adecuado cuando la rama de seguimiento es el destino pretendido. En caso de duda usar git push --dry-run y un destino explícito; simple es alternativa más conservadora. |
 | Diff | renames=true de la configuración reciente. La detección de copias se puede solicitar con git diff -C cuando sea necesaria. |
 | Herramientas | Vimdiff para diff y merge. Se conservan las preferencias históricas de no preguntar antes de lanzar el editor por cada archivo. |
-| Firma | commit.gpgSign=false y push.gpgSign=false en la base; activar selectivamente en el archivo local cuando la clave y la política del servidor estén verificadas. Firmar commits y firmar pushes son operaciones distintas. |
+| Firma | `commit.gpgSign=false`, `push.gpgSign=false` y `tag.gpgSign=false`. No activarlos en archivos locales ni ignorar requisitos del remoto. Firmar commits, pushes y etiquetas son operaciones distintas. |
 | TLS | http.sslVerify=true; no desactivar para eludir errores de certificados. |
 | Credenciales | Únicamente para github.com y gist.github.com, se reinicia la cadena heredada de helpers y se usa el wrapper ~/.local/bin/gh auth git-credential. No se usa un helper global de almacenamiento de texto plano. |
 | LFS | Se documenta en la plantilla local, de forma opcional, para evitar imponer un filtro obligatorio en equipos donde git-lfs no está instalado. No eliminar filtros existentes en repositorios LFS. |
@@ -64,7 +64,9 @@ command -v vimdiff
 test -x "$HOME/.local/bin/gh"
 git config --show-origin --get core.editor
 git config --show-origin --get pull.rebase
-git config --show-origin --get commit.gpgSign
+for clave in commit.gpgSign push.gpgSign tag.gpgSign; do
+    git config --show-scope --show-origin --get-all "$clave" || :
+done
 ~~~
 
 El inventario completo de git config puede contener información sensible. Examinarlo localmente, no copiarlo sin depuración a tickets, chats ni repositorios públicos. Revisar también el archivo XDG y las opciones de sistema/repositorio.
@@ -74,7 +76,22 @@ El inventario completo de git config puede contener información sensible. Exami
 3. Validar sintaxis antes de instalar: git config --file /ruta/al/repositorio/.gitconfig --no-includes --list. La plantilla no contiene identidad activa; verificar la identidad efectiva con git var GIT_AUTHOR_IDENT una vez completada.
 4. Si se decide sustituir ~/.gitconfig, copiar de forma explícita la base revisada, conservar su copia anterior y aplicar permisos 0600. Alternativamente, incluir la base desde ~/.gitconfig, teniendo cuidado con las opciones posteriores que puedan anularla. No utilizar enlaces simbólicos sin evaluar qué ocurre al cambiar la rama del repositorio.
 5. Comprobar la resolución efectiva de las opciones relevantes con git config --show-origin --get y los alias sobre un repositorio temporal. Probar primero operaciones de solo lectura y un commit de prueba sin publicación. Verificar el helper para GitHub sin imprimir credenciales.
-6. Si se usa LFS, comprobar git lfs version y la configuración antes de activarlo. No alterar hooks LFS existentes sin revisión. Para firma, comprobar disponibilidad de la clave privada con GPG, hacer un commit local de prueba y verificar su firma; activar solo entonces.
+6. Si se usa LFS, comprobar git lfs version y la configuración antes de activarlo. No alterar hooks LFS existentes sin revisión.
+
+### Reconciliar firmas residuales
+
+Después de instalar la versión integrada, repetir las tres consultas de firma desde HOME, desde el repositorio y desde el worktree real de los agentes. El include privado, los condicionales, XDG y otras capas pueden cambiar el resultado. No hay que reordenar el include ni sobrescribir el archivo local: contiene identidad y puede tener otros ajustes válidos. La política no anula exigencias del servidor.
+
+Si una fuente residual autorizada fija `true`, `if-asked` u otro valor activo, resolver su ruta real y el ámbito antes de editar. Hacer una copia privada 0600 del archivo exacto en un directorio 0700, con huella local. No usar la receta en archivos versionados sin revisión ni en una fuente del sistema o del comando no autorizada. En cada fichero de configuración local autorizado, consultar solo la clave activa y sustituirla por `false`; por ejemplo:
+
+~~~
+git config --file "$fichero_verificado" --no-includes --get-all "$clave_verificada"
+git config --file "$fichero_verificado" --no-includes --replace-all "$clave_verificada" false
+~~~
+
+`clave_verificada` será únicamente una de las tres claves de firma arriba listadas. Si los valores ya son falsos o no hay entrada residual, no escribir ni generar otro respaldo. Si hay representaciones activas duplicadas, cotejar el cambio focal y no sustituir otras claves. No mostrar credenciales, editar identidades o claves, ni recuperar o retirar material criptográfico.
+
+Repetir las consultas y confirmar que las tres opciones efectivas son falsas. En repositorio temporal aislado, crear con identidad de prueba un commit vacío sin flags de firma y una etiqueta anotada; comprobar ausencia de firma en ambos objetos, sin publicar nada. No probar un push real. Reversión: si es preciso, restaurar los archivos respaldados por separado después de comprobar que no contienen cambios legítimos posteriores que se perderían, y cotejar nuevamente las fuentes y valores. No reactivar la firma como decisión operativa sin autorización expresa.
 
 La receta no se ha ejecutado en los equipos. Reversión: recuperar la copia privada anterior de ~/.gitconfig y, si se modificó, la copia anterior del archivo local. No eliminar automáticamente configuraciones XDG ni opciones específicas de repositorio.
 

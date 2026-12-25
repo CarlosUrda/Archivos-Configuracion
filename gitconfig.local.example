@@ -1,17 +1,10 @@
 # Copiar fuera del repositorio a ~/.gitconfig.local, revisar y completar.
-# No activar la firma hasta recuperar y comprobar la clave privada.
+# No añadir opciones de firma automática mientras esté desactivada la política común.
 # No introducir contraseñas, tokens, claves privadas ni URLs autenticadas.
 
 [user]
     # name = Nombre Apellidos
     # email = correo asociado a GitHub
-    # signingKey = HUELLA_DE_LA_CLAVE
-
-# Firma opcional, solo si está configurada y probada:
-# [commit]
-#     gpgSign = true
-# [push]
-#     gpgSign = if-asked
 
 # Git LFS: si está instalado, preferir git lfs install y comprobar el alcance.
 # Ajustes equivalentes que se pueden activar aquí:
