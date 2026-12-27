@@ -52,3 +52,9 @@ Fuente de donde obtener plugins para vim:
 http://vimawesome.com/
 
 Fuente de donde se han obtenido los datos de instalación de plugins para javascript: http://oli.me.uk/2013/06/29/equipping-vim-for-javascript/
+
+## Ámbito del repositorio
+
+Este repositorio recoge la configuración general, mantenimiento y optimización de los equipos y sus herramientas, con independencia de cualquier proyecto concreto. Incluye scripts, mediciones y estudios de rendimiento general. La configuración específica de infraestructura, usuarios, agentes y servicios de un proyecto corresponde al repositorio propio de ese proyecto.
+
+Criterio de separación: si una configuración conserva su utilidad aunque el proyecto que motivó el cambio deje de existir, corresponde a este repositorio. Separar los cambios mixtos según su finalidad. No publicar información privada, credenciales ni detalles internos de proyectos.
