@@ -56,6 +56,6 @@ Fuente de donde se han obtenido los datos de instalación de plugins para javasc
 
 ## Ámbito del repositorio
 
-Este repositorio recoge la configuración general, mantenimiento y optimización de los equipos y sus herramientas, con independencia de cualquier proyecto concreto. Incluye scripts, mediciones y estudios de rendimiento general. La configuración específica de infraestructura, usuarios, agentes y servicios de un proyecto corresponde al repositorio propio de ese proyecto.
+Este repositorio recoge la configuración general, mantenimiento y optimización de los equipos y sus herramientas, con independencia de cualquier proyecto concreto. Es la base documental de la misión prioritaria de Optimización de Equipos: optimizar los equipos de Æternitatis y su funcionamiento conjunto, conforme a la [misión y hoja de ruta de OE](perfiles/linux/HOJA-DE-RUTA-LINUX-AGENTES.md#objetivo-y-límites). Las aplicaciones transversales no sustituyen esa misión ni las competencias funcionales de otros proyectos. Incluye scripts, mediciones y estudios de rendimiento general. La configuración específica de infraestructura, usuarios, agentes y servicios de un proyecto corresponde al repositorio propio de ese proyecto.
 
 Criterio de separación: si una configuración conserva su utilidad aunque el proyecto que motivó el cambio deje de existir, corresponde a este repositorio. Separar los cambios mixtos según su finalidad. No publicar información privada, credenciales ni detalles internos de proyectos.
